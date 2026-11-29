@@ -9,7 +9,10 @@
 //  2. Abra o produto que quer indicar, copie a URL e cole no gerador (etiqueta sugerida: "divinopresente").
 //  3. Cole o link gerado (ex.: https://mercadolivre.com/sec/XXXXXXX) no campo `link` do item.
 // Enquanto `link` estiver vazio, o botão abre a busca comum do Mercado Livre (sem comissão).
+// AMAZON (Associados): basta a etiqueta abaixo. O link é uma BUSCA fixa do catálogo + a etiqueta;
+// nunca vai nome, desejos ou grupo.
 (function () {
+  const AMAZON_TAG = "divinopresent-20";
   const CATALOGO = [
     // id, título, palavras que puxam a sugestão, faixas, preço aproximado (R$), link de afiliado
     { id: "manta", titulo: "Manta de sofá macia", palavras: ["manta", "coberta", "cobertor", "sofá", "frio", "casa"], faixas: ["adulto", "60mais"], preco: 70, busca: "manta sofa microfibra", link: "" },
@@ -65,15 +68,14 @@
       })
       .filter((c) => !faixa || c.item.faixas.includes(faixa))
       .sort((a, b) => b.pontos - a.pontos || a.item.preco - b.item.preco);
-    return candidatos.slice(0, quantidade).map(({ item, acertos }) => ({
-      id: item.id,
-      titulo: item.titulo,
-      preco: item.preco,
-      combinaComDesejo: acertos > 0,
-      url: item.link || "https://lista.mercadolivre.com.br/" + encodeURIComponent(item.busca.replace(/\s+/g, "-")),
-      afiliado: !!item.link,
-    }));
+    return candidatos.slice(0, quantidade).map(({ item, acertos }) => {
+      const ml = item.link || "https://lista.mercadolivre.com.br/" + encodeURIComponent(item.busca.replace(/\s+/g, "-"));
+      const lojas = [];
+      if (AMAZON_TAG) lojas.push({ nome: "Amazon", url: "https://www.amazon.com.br/s?k=" + encodeURIComponent(item.busca) + "&tag=" + encodeURIComponent(AMAZON_TAG), afiliado: true });
+      lojas.push({ nome: "Mercado Livre", url: ml, afiliado: !!item.link });
+      return { id: item.id, titulo: item.titulo, preco: item.preco, combinaComDesejo: acertos > 0, url: lojas[0].url, lojas };
+    });
   }
 
-  window.Sugestoes = { sugerir, CATALOGO };
+  window.Sugestoes = { sugerir, CATALOGO, temAmazon: !!AMAZON_TAG };
 })();

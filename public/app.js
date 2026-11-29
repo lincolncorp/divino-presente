@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202611291801";
+  const VERSAO = "202611292021";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -752,10 +752,10 @@
     if (!lista.length) return "";
     return `<div class="sugestoes"><p class="ideias-titulo">Ideias que combinam</p>
       <ul class="ideias">${lista.map((s) => `
-        <li><span><b>${esc(s.titulo)}</b><small>${s.combinaComDesejo ? "✓ combina com o pedido · " : ""}~R$ ${s.preco} · Mercado Livre</small></span>
-          <a class="btn secundario pequeno-btn" target="_blank" rel="noopener noreferrer sponsored" referrerpolicy="no-referrer" href="${esc(s.url)}">Ver opções</a></li>`).join("")}
+        <li><span><b>${esc(s.titulo)}</b><small>${s.combinaComDesejo ? "✓ combina com o pedido · " : ""}~R$ ${s.preco}</small></span>
+          <span class="lojas">${s.lojas.map((l) => `<a class="btn secundario pequeno-btn" target="_blank" rel="noopener noreferrer sponsored" referrerpolicy="no-referrer" href="${esc(l.url)}">${esc(l.nome)}</a>`).join("")}</span></li>`).join("")}
       </ul>
-      <p class="pequeno aviso-parceiro">Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você. Nenhum dado seu vai no link.</p>
+      <p class="pequeno aviso-parceiro">Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você. Nenhum dado seu vai no link.${window.Sugestoes.temAmazon ? " Como Associado da Amazon, o Divino Presente ganha com compras qualificadas." : ""}</p>
     </div>`;
   }
 

@@ -455,3 +455,5 @@ main > .btn.grande, main > .btn:not(.secundario) { background: var(--acento); co
 .aviso-app-topo { display: flex; gap: 12px; align-items: flex-start; }
 .aviso-app-icone .logo { width: 52px; height: 52px; }
 .aviso-app h3 { font-size: 24px; margin-bottom: 4px; }
+.ideias li { flex-wrap: wrap; }
+.lojas { display: flex; gap: 8px; flex-wrap: wrap; }

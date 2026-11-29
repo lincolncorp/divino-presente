@@ -44,7 +44,8 @@ test("nenhum link leva nome, grupo ou dados pessoais", async ({ page }) => {
     for (const n of NOMES) expect(href).not.toContain(sem(n));
     expect(href).not.toContain("saude"); // pedido de oração
     expect(href).not.toContain("chinelo-36"); // tamanho
-    expect(href).toMatch(/^https:\/\/(lista\.mercadolivre\.com\.br|mercadolivre\.com|www\.mercadolivre\.com\.br)\//);
+    expect(href).toMatch(/^https:\/\/(lista\.mercadolivre\.com\.br|mercadolivre\.com|www\.mercadolivre\.com\.br|www\.amazon\.com\.br)\//);
+    if (href.includes("amazon.com.br")) expect(href).toMatch(/[?&]tag=divinopresent-20$/);   // comissão da Amazon
     expect(await a.getAttribute("rel")).toContain("noreferrer");
     expect(await a.getAttribute("referrerpolicy")).toBe("no-referrer");
   }
@@ -77,4 +78,13 @@ test("pessoa sem lista de desejos recebe ideias pela faixa de idade", async ({ p
       return;
     }
   }
+});
+
+test("cada ideia tem Amazon (com a etiqueta) e Mercado Livre, e o aviso de associado", async ({ page }) => {
+  await abrirDemo(page);
+  await revelarAVo(page);
+  const primeira = page.locator(".sugestoes .ideias li").first();
+  await expect(primeira.getByRole("link", { name: "Amazon" })).toHaveAttribute("href", /amazon\.com\.br\/s\?k=.+&tag=divinopresent-20/);
+  await expect(primeira.getByRole("link", { name: "Mercado Livre" })).toBeVisible();
+  await expect(page.locator(".aviso-parceiro")).toContainText("Associado da Amazon");
 });
