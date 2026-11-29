@@ -1,0 +1,80 @@
+// Sugestões de presente com links de parceiros.
+// Regra principal: o link NUNCA leva o nome de ninguém nem dados do grupo.
+const { test } = require("@playwright/test");
+const { abrirDemo, sortear, quemTirou, expect } = require("./ajuda");
+
+const NOMES = ["Éber", "Eber", "Vó Maria", "Vo Maria", "Maria", "Tio João", "Joao", "Ana", "Pedro", "demo1"];
+const sem = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+async function revelarAVo(page) {
+  await sortear(page);
+  for (const quem of ["organizador", "tio", "ana", "pedro"]) {
+    if ((await quemTirou(page, quem)) === "Vó Maria") return;
+  }
+  throw new Error("ninguém tirou a Vó Maria");
+}
+
+test("mostra ideias de presente a partir do que a pessoa pediu", async ({ page }) => {
+  await abrirDemo(page);
+  await revelarAVo(page); // Vó Maria pediu "Manta para o sofá, cor clara"
+  const bloco = page.locator(".sugestoes");
+  await expect(bloco).toBeVisible();
+  await expect(bloco.locator("li").first()).toContainText(/Manta/);
+  await expect(bloco.locator("li").first()).toContainText(/combina com o pedido/);
+  await expect(bloco).toContainText(/Links de parceiros/);
+});
+
+test("respeita o 'evite' e o valor do grupo", async ({ page }) => {
+  await abrirDemo(page);
+  await revelarAVo(page); // evitar: "Doces e perfume forte"; valor: até R$ 80
+  const texto = await page.locator(".sugestoes").innerText();
+  expect(texto).not.toMatch(/chocolate|perfume|body splash/i);
+  const precos = [...texto.matchAll(/R\$ (\d+)/g)].map((m) => +m[1]);
+  for (const p of precos) expect(p).toBeLessThanOrEqual(80 * 1.15);
+});
+
+test("nenhum link leva nome, grupo ou dados pessoais", async ({ page }) => {
+  await abrirDemo(page);
+  await revelarAVo(page);
+  const links = page.locator(".sugestoes a");
+  expect(await links.count()).toBeGreaterThan(0);
+  for (const a of await links.all()) {
+    const href = sem(decodeURIComponent(await a.getAttribute("href")));
+    for (const n of NOMES) expect(href).not.toContain(sem(n).replace(/\s+/g, "-"));
+    for (const n of NOMES) expect(href).not.toContain(sem(n));
+    expect(href).not.toContain("saude"); // pedido de oração
+    expect(href).not.toContain("chinelo-36"); // tamanho
+    expect(href).toMatch(/^https:\/\/(lista\.mercadolivre\.com\.br|mercadolivre\.com|www\.mercadolivre\.com\.br)\//);
+    expect(await a.getAttribute("rel")).toContain("noreferrer");
+    expect(await a.getAttribute("referrerpolicy")).toBe("no-referrer");
+  }
+});
+
+test("palavra do pedido não traz item de outra faixa de idade", async ({ page }) => {
+  await abrirDemo(page);
+  await sortear(page);
+  for (const quem of ["organizador", "vo", "tio", "pedro"]) {
+    if ((await quemTirou(page, quem)) === "Ana") { // adulta; pediu "Kit de chás ou um livro de receitas"
+      const texto = await page.locator(".sugestoes").innerText();
+      expect(texto).not.toMatch(/infantil|Pelúcia|Blocos de montar/);
+      expect(texto).toMatch(/Kit de chás/);
+      return;
+    }
+  }
+});
+
+test("pessoa sem lista de desejos recebe ideias pela faixa de idade", async ({ page }) => {
+  await abrirDemo(page);
+  await page.selectOption("#trocaPessoa", "u5"); // Pedro: adolescente
+  await page.getByLabel(/Lista de desejos/).fill("");
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await sortear(page);
+  for (const quem of ["organizador", "vo", "tio", "ana"]) {
+    if ((await quemTirou(page, quem)) === "Pedro") {
+      const texto = await page.locator(".sugestoes").innerText();
+      expect(texto).not.toMatch(/Bíblia infantil|Pelúcia|Blocos de montar/); // itens só de criança
+      expect(texto).not.toMatch(/Camisa social/);
+      return;
+    }
+  }
+});

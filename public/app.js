@@ -20,7 +20,9 @@
   const nl = (s) => esc(s).replace(/\n/g, "<br>");
   const base = () => location.href.split("#")[0].split("?")[0] + (api && api.demo && location.search.includes("demo") ? "?demo" : "");
   const linkEvento = (id) => `${base()}#/e/${id}`;
-  const whats = (t) => `https://wa.me/?text=${encodeURIComponent(t)}`;
+  // api.whatsapp.com preserva acentos e símbolos melhor que wa.me (que corrompe emojis no WhatsApp Desktop/Web)
+  const whats = (t) => `https://api.whatsapp.com/send?text=${encodeURIComponent(t)}`;
+  const valorTexto = (v) => (/^\s*\d/.test(v || "") ? `R$ ${String(v).trim()}` : v);
   const fmtData = (d) => (d ? d.split("-").reverse().join("/") : "");
 
   function diasAte(data) {
@@ -182,7 +184,7 @@
     const cabecalho = `
       <header class="topo"><a href="#/" class="voltar">‹ Início</a>
         <h2>${esc(ev.nome)}</h2>
-        <div class="chips"><span>📅 ${fmtData(ev.dataRevelacao)}</span>${ev.valor ? `<span>💰 ${esc(ev.valor)}</span>` : ""}${ev.total ? `<span>👥 ${ev.total}</span>` : ""}</div>
+        <div class="chips"><span>📅 ${fmtData(ev.dataRevelacao)}</span>${ev.valor ? `<span>💰 ${esc(valorTexto(ev.valor))}</span>` : ""}${ev.total ? `<span>👥 ${ev.total}</span>` : ""}</div>
         <div class="contagem">${textoContagem(ev.dataRevelacao)}</div>
       </header>`;
 
@@ -241,13 +243,14 @@
   }
 
   // ---------- cartões ----------
+  // Só símbolos do plano básico Unicode (✨ ▸ ✝ ❤): aparecem certo em qualquer WhatsApp.
   function textoConvite(ev) {
     const [ref, txt] = versiculoDoDia();
-    return `🎁 Vamos fazer o *${ev.nome}*!\n📅 Revelação: ${fmtData(ev.dataRevelacao)}${ev.valor ? `\n💰 Valor: ${ev.valor}` : ""}\n\nEntre pelo link, coloque seu nome e o que gostaria de ganhar:\n${linkEvento(ev.id)}\n\n📖 "${txt}" (${ref})`;
+    return `✨ Vamos fazer o *${ev.nome}*!\n▸ Revelação: ${fmtData(ev.dataRevelacao)}${ev.valor ? `\n▸ Valor: ${valorTexto(ev.valor)}` : ""}\n\nEntre pelo link, coloque seu nome e o que gostaria de ganhar:\n${linkEvento(ev.id)}\n\n✝ "${txt}" (${ref})`;
   }
   function textoDoDia(ev) {
     const [ref, txt] = versiculoDoDia();
-    return `🎁 *${ev.nome}*\n⏳ ${textoContagem(ev.dataRevelacao)} para a revelação!\n\n📖 "${txt}" (${ref})\n\nJá comprou o presente? Mandou uma mensagem secreta? 👀\n${linkEvento(ev.id)}`;
+    return `✨ *${ev.nome}*\n▸ ${textoContagem(ev.dataRevelacao)} para a revelação!\n\n✝ "${txt}" (${ref})\n\nJá comprou o presente? Mandou uma mensagem secreta?\n${linkEvento(ev.id)}`;
   }
 
   const cartaoConvite = (ev) => `
@@ -359,10 +362,25 @@
         <div class="bloco"><h4>🎁 Gostaria de ganhar</h4><p>${a.desejos ? nl(a.desejos) : `<span class="suave">Ainda não escreveu. Pergunte pelo correio secreto!</span>`}</p>
           ${a.faixa || a.tamanhos ? `<div class="etiquetas">${a.faixa ? `<span>👤 ${esc(nomeFaixa(a.faixa))}</span>` : ""}${a.tamanhos ? `<span>📏 ${esc(a.tamanhos)}</span>` : ""}</div>` : ""}</div>
         ${a.evitar ? `<div class="bloco evitar"><h4>🚫 Evite</h4><p>${nl(a.evitar)}</p></div>` : ""}
+        ${blocoSugestoes(a, ev)}
         ${a.oracao ? `<div class="bloco oracao"><h4>🙏 Ore por ${esc(a.nome)}</h4><p>${nl(a.oracao)}</p></div>` : ""}
         ${blocoVersiculo(versiculoPessoal(ev.id + ev.eu.id))}
         <button class="mini" data-acao="esconder">🙈 Esconder</button>
       </div>`;
+  }
+
+  // Sugestões de presente: escolhidas no próprio celular; o link nunca leva nome nem desejos.
+  function blocoSugestoes(a, ev) {
+    if (!window.Sugestoes) return "";
+    const lista = window.Sugestoes.sugerir({ desejos: a.desejos, faixa: a.faixa, evitar: a.evitar, valor: ev.valor });
+    if (!lista.length) return "";
+    return `<div class="bloco sugestoes"><h4>💡 Ideias de presente</h4>
+      <ul class="ideias">${lista.map((s) => `
+        <li><span><b>${esc(s.titulo)}</b><small>${s.combinaComDesejo ? "✓ combina com o pedido · " : ""}~R$ ${s.preco} · Mercado Livre</small></span>
+          <a class="btn secundario pequeno-btn" target="_blank" rel="noopener noreferrer sponsored" referrerpolicy="no-referrer" href="${esc(s.url)}">Ver opções</a></li>`).join("")}
+      </ul>
+      <p class="pequeno aviso-parceiro">Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você. Nenhum dado seu vai no link.</p>
+    </div>`;
   }
 
   // ---------- ações do evento ----------
@@ -401,7 +419,7 @@
         const r = await tentar(() => api.reenviarAcesso({ eventId: ev.id, participanteId: b.dataset.id }), b);
         if (!r) return;
         const link = `${linkEvento(ev.id)}/acesso/${r.token}`;
-        const msg = `Oi! Aqui está seu novo acesso ao *${ev.nome}* 🎁\nToque no link e entre com sua conta Google:\n${link}`;
+        const msg = `Oi! Aqui está seu novo acesso ao *${ev.nome}* ✨\nToque no link e entre com sua conta Google:\n${link}`;
         const demoBtn = api.demo ? `<button class="btn secundario" data-resp="abrir">▶ Demo: abrir como a pessoa</button>` : "";
         const resp = await janela(`<h3>Novo acesso de ${esc(b.dataset.nome)}</h3><p>Mande este link <b>no privado</b> para a pessoa. Ele só funciona uma vez.</p>
           <input class="copiavel" readonly value="${esc(link)}">

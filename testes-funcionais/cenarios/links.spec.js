@@ -73,10 +73,13 @@ test.describe("Link compartilhado pelo app", () => {
   test("convite do WhatsApp leva o link do grupo e o versículo", async ({ page }) => {
     await abrirDemo(page);
     const href = await page.getByRole("link", { name: /Enviar no WhatsApp/ }).getAttribute("href");
-    expect(href).toMatch(/^https:\/\/wa\.me\/\?text=/);
-    const texto = decodeURIComponent(href.replace("https://wa.me/?text=", ""));
+    expect(href).toMatch(/^https:\/\/api\.whatsapp\.com\/send\?text=/);
+    const texto = decodeURIComponent(href.replace("https://api.whatsapp.com/send?text=", ""));
     expect(texto).toContain("#/e/demo1");
-    expect(texto).toMatch(/📖 ".+" \(.+\d+:\d+.*\)/);
+    expect(texto).toMatch(/✝ ".+" \(.+\d+:\d+.*\)/);
+    expect(texto).toContain("Valor: até R$ 80");
+    // nenhum caractere fora do plano básico Unicode (emojis de 4 bytes viram "�" em alguns WhatsApps)
+    expect([...texto].filter((c) => c.codePointAt(0) > 0xffff)).toEqual([]);
     expect(texto).not.toMatch(/senha/i);
   });
 
@@ -84,7 +87,8 @@ test.describe("Link compartilhado pelo app", () => {
     await abrirDemo(page);
     await sortear(page);
     const href = await page.getByRole("link", { name: /Compartilhar no grupo/ }).getAttribute("href");
-    const texto = decodeURIComponent(href.replace("https://wa.me/?text=", ""));
+    const texto = decodeURIComponent(href.replace("https://api.whatsapp.com/send?text=", ""));
+    expect([...texto].filter((c) => c.codePointAt(0) > 0xffff)).toEqual([]);
     for (const nome of ["Vó Maria", "Tio João", "Ana", "Pedro"]) expect(texto).not.toContain(nome);
   });
 });

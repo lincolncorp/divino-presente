@@ -78,7 +78,11 @@ export function criarApi(config) {
   const api = {
     demo: false,
     usuario: () => auth.currentUser && { uid: auth.currentUser.uid, nome: auth.currentUser.displayName || "" },
-    aoMudarLogin: (cb) => onAuthStateChanged(auth, () => cb(api.usuario())),
+    aoMudarLogin: (cb) => onAuthStateChanged(auth, (u) => {
+      // guarda nome e e-mail da conta Google no documento privado da pessoa (só ela lê)
+      if (u) setDoc(doc(db, "usuarios", u.uid), { email: u.email || "", nome: u.displayName || "", ultimoAcesso: serverTimestamp() }, { merge: true }).catch(() => {});
+      cb(api.usuario());
+    }),
     async entrarGoogle() {
       const p = new GoogleAuthProvider();
       p.setCustomParameters({ prompt: "select_account" });

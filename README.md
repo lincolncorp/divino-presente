@@ -51,6 +51,27 @@ firestore.rules    regras de segurança (quem pode ler o quê)
 servidor-blaze/    versão com sorteio no servidor (exige plano Blaze), para o futuro
 ```
 
+## Sugestões de presente (afiliados)
+
+Quando a pessoa vê quem tirou, o app mostra até 4 **ideias de presente** com link para o Mercado Livre:
+- **Como escolhe:** compara as palavras da lista de desejos, a faixa de idade, o valor do grupo e o "evite" com um catálogo (`public/sugestoes.js`). Tudo acontece no próprio celular.
+- **Privacidade:** o link é sempre um link fixo do catálogo. Nunca leva o nome da pessoa, o texto dos desejos, o tamanho, o pedido de oração ou o código do grupo. O link sai com `noreferrer`, então o Mercado Livre não sabe de qual grupo veio o clique. Isso é garantido por testes funcionais.
+- **Transparência:** aparece o aviso "Links de parceiros: o app pode receber uma pequena comissão".
+
+**Para ganhar comissão no Mercado Livre:**
+1. Cadastre-se no Programa de Afiliados e Criadores do Mercado Livre.
+2. Em afiliados.mercadolivre.com.br, vá em **Ferramentas → Gerador de link** e crie a etiqueta `divinopresente`.
+3. Para cada item do catálogo, abra um produto bom e barato no Mercado Livre, cole a URL no gerador e copie o link gerado.
+4. Cole no campo `link` do item em `public/sugestoes.js` e publique (`publicar.cmd`).
+
+Enquanto o `link` estiver vazio, o botão abre a busca comum, sem comissão. O Mercado Livre orienta compartilhar links de **produtos individuais ou listas de afiliados**, por isso o catálogo usa um produto por item.
+
+**TikTok Shop:** no Brasil, gerar links de afiliado exige pelo menos 1.000 seguidores e a verificação de idade. Quando a conta estiver aprovada, basta acrescentar um campo `tiktok` aos itens do catálogo.
+
+## E-mail dos usuários
+
+Ao entrar com o Google, o app guarda o nome e o e-mail da conta em `usuarios/{uid}`. Só a própria pessoa lê esse documento: nem o organizador nem os outros participantes. As regras também impedem gravar um e-mail diferente do da conta. Ele servirá para lembretes por e-mail no futuro. Se o app abrir ao público, isso precisa constar na política de privacidade (LGPD).
+
 ## Testes
 
 **Funcionais (Playwright)**, pasta `testes-funcionais/`. Rodam no modo demonstração, em tela de Android e de iPhone:

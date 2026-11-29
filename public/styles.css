@@ -214,3 +214,14 @@ details.mais summary::-webkit-details-marker { display: none; }
 #barraDemo button { min-height: 32px; padding: 0 10px; border: var(--borda-1) solid #FFE7D3; border-radius: var(--raio-8); background: none; color: #FFE7D3; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) { .pulsa .logo, .aberto { animation: none; } }
+
+/* sugestões de presente (parceiros) */
+.bloco.sugestoes { background: var(--superficie); border: var(--borda-1) solid var(--borda); }
+.ideias { list-style: none; margin: 8px 0 0; padding: 0; }
+.ideias li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: var(--borda-1) solid var(--neutro-200); }
+.ideias li:first-child { border-top: 0; }
+.ideias li span { display: flex; flex-direction: column; flex: 1; }
+.ideias li small { font-size: var(--fs-14); color: var(--suave); }
+.ideias li b { font-weight: var(--fw-medium); }
+.btn.pequeno-btn { width: auto; flex: none; min-height: 40px; margin: 0; padding: 0 12px; font-size: var(--fs-14); }
+.aviso-parceiro { margin: 8px 0 0; font-size: var(--fs-12); }

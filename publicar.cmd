@@ -13,6 +13,9 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo  0/3  Baixando a versao mais nova do GitHub...
+git pull
+echo.
 echo  1/3  Entrando na conta Google (vai abrir o navegador)...
 echo       Escolha a conta lincolncorp@gmail.com e clique em Permitir.
 echo.

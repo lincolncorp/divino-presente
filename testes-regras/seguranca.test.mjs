@@ -16,6 +16,9 @@ await t("criar evento em nome de outro", assertFails(db("x").collection("eventos
 for (const u of ["a", "b", "c"]) await t("entrar " + u, assertSucceeds(s(db(u), "participantes", u).set({ nome: u, entrouEm: 2 })));
 await t("entrar em nome de outro", assertFails(s(db("a"), "participantes", "zz").set({ nome: "z", entrouEm: 2 })));
 await t("não-membro lista participantes", assertFails(ev(db("estranho")).collection("participantes").get()));
+await t("convidado novo consulta a própria ficha (ainda não existe)", assertSucceeds(s(db("novo"), "participantes", "novo").get()));
+await t("convidado novo lê ficha de outro", assertFails(s(db("novo"), "participantes", "a").get()));
+await t("convidado novo lê o evento", assertSucceeds(ev(db("novo")).get()));
 await t("membro lista participantes", assertSucceeds(ev(db("a")).collection("participantes").get()));
 await t("participante cria par", assertFails(s(db("a"), "pares", "a").set({ recebe: "b" })));
 await t("organizador grava par sem avançar rodada", assertFails(s(db("org"), "pares", "a").set({ recebe: "b" })));
@@ -71,5 +74,12 @@ await t("org apaga compra ao refazer", assertSucceeds(s(db("org"), "compras", "a
 await t("a (agora tira c) lê perfil de b", assertFails(s(db("a"), "perfis", "b").get()));
 await t("b (agora tira a) lê par novo", assertSucceeds(s(db("b"), "pares", "b").get()));
 
+// usuarios (e-mail privado)
+const dbm = (u, email) => env.authenticatedContext(u, { email }).firestore();
+await t("salva o próprio e-mail", assertSucceeds(dbm("a", "a@x.com").collection("usuarios").doc("a").set({ email: "a@x.com", nome: "A" }, { merge: true })));
+await t("e-mail falso", assertFails(dbm("a", "a@x.com").collection("usuarios").doc("a").set({ email: "outro@x.com" }, { merge: true })));
+await t("lê o próprio", assertSucceeds(dbm("a", "a@x.com").collection("usuarios").doc("a").get()));
+await t("lê e-mail de outro", assertFails(dbm("b", "b@x.com").collection("usuarios").doc("a").get()));
+await t("org lê e-mail de outro", assertFails(dbm("org", "o@x.com").collection("usuarios").doc("a").get()));
 console.log(`OK: ${ok}  FALHAS: ${falhas.length}`); falhas.forEach((f) => console.log(" ✗ " + f));
 await env.cleanup(); process.exit(falhas.length ? 1 : 0);
