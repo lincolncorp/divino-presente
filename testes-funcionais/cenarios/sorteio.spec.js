@@ -44,7 +44,7 @@ test("desejos, faixa, roupa, calçado, outros tamanhos e 'evite' chegam a quem t
   await abrirDemo(page);
   await serPessoa(page, "vo");
   await page.getByLabel(/Lista de desejos/).fill("Uma manta azul");
-  await expect(page.locator("fieldset.ajuda")).toBeVisible(); // sempre aberto
+  await expect(page.locator(".ajuda")).toBeVisible(); // sempre aberto
   await page.getByLabel(/Roupa/).selectOption("GG");
   await page.getByLabel(/Calçado/).selectOption("37");
   await page.getByLabel(/Outros tamanhos/).fill("anel 16");

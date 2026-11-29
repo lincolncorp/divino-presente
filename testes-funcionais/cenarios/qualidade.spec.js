@@ -40,3 +40,21 @@ test("texto do app escapado: nome com HTML não vira código", async ({ page }) 
   await expect(page.locator(".pessoas")).toContainText("Zé");
   expect(await page.evaluate(() => window.__xss)).toBeUndefined();
 });
+
+test("'Ajude quem te tirar': título dentro da caixa e nada sai da tela (360px)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await abrirDemo(page);
+  const caixa = await page.locator(".ajuda").boundingBox();
+  const titulo = await page.locator(".ajuda-titulo").boundingBox();
+  expect(caixa.x).toBeGreaterThanOrEqual(0);
+  expect(caixa.x + caixa.width).toBeLessThanOrEqual(360);
+  expect(titulo.y).toBeGreaterThan(caixa.y);                          // título dentro, não na borda
+  for (const sel of ["#fPerfil select", "#fPerfil input", "#fPerfil textarea"]) {
+    for (const el of await page.locator(sel).all()) {
+      const b = await el.boundingBox();
+      if (b) expect(b.x + b.width).toBeLessThanOrEqual(caixa.x + caixa.width + 1);
+    }
+  }
+  const [scroll, largura] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+  expect(scroll).toBeLessThanOrEqual(largura + 1);
+});

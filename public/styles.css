@@ -252,9 +252,12 @@ details.mais summary::-webkit-details-marker { display: none; }
 .ideias-titulo { margin: 14px 0 0; font-size: var(--fs-16); font-weight: var(--fw-bold); color: var(--ameixa); }
 
 /* "Ajude quem te tirar" sempre aberto */
-fieldset.ajuda { margin: 14px 0; padding: 4px 16px 8px; border: var(--borda-1) solid var(--borda); border-radius: var(--raio-8); background: var(--neutro-100); }
-fieldset.ajuda legend { padding: 0 6px; font-size: var(--fs-16); font-weight: var(--fw-bold); color: var(--ameixa); }
-.duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.ajuda { margin: 14px 0; padding: 14px 14px 6px; border: var(--borda-1) solid var(--borda); border-radius: var(--raio-8); background: var(--neutro-100); width: 100%; max-width: 100%; overflow: hidden; }
+.ajuda-titulo { margin: 0 0 4px; font-size: var(--fs-16); font-weight: var(--fw-bold); color: var(--ameixa); }
+.ajuda-titulo small { font-weight: var(--fw-regular); }
+.duas-colunas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.duas-colunas select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+select { max-width: 100%; }
 .duas-colunas label { margin: 8px 0; }
 .ficha { grid-template-columns: 112px 1fr; }
 

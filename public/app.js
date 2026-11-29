@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202611291039";
+  const VERSAO = "202611291056";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo" };
@@ -327,8 +327,8 @@
       <h3>${ev.status === "aberto" ? "O que você gostaria de ganhar?" : "Meus desejos e oração"}</h3>
       <label>Lista de desejos <small>(só quem te tirar vai ver)</small>
         <textarea name="desejos" rows="3" maxlength="600" placeholder="ex.: livro, manta, chocolate meio amargo…">${esc(ev.eu.desejos)}</textarea></label>
-      <fieldset class="ajuda">
-        <legend>Ajude quem te tirar <small>(opcional)</small></legend>
+      <div class="ajuda" role="group" aria-labelledby="tituloAjuda">
+        <h4 id="tituloAjuda" class="ajuda-titulo">Ajude quem te tirar <small>(opcional)</small></h4>
         <label>Faixa de idade
           <select name="faixa">${FAIXAS.map(([v, t]) => `<option value="${v}" ${ev.eu.faixa === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <div class="duas-colunas">
@@ -341,7 +341,7 @@
           <input name="tamanhos" maxlength="100" placeholder="ex.: calça 42, anel 16" value="${esc(ev.eu.tamanhos)}"></label>
         <label>Não gosto de / não posso
           <input name="evitar" maxlength="200" placeholder="ex.: perfume, doces, chocolate" value="${esc(ev.eu.evitar)}"></label>
-      </fieldset>
+      </div>
       <label>🙏 Pedido de oração <small>(opcional — quem te tirar vai orar por você)</small>
         <textarea name="oracao" rows="2" maxlength="400" placeholder="ex.: pela saúde da família">${esc(ev.eu.oracao)}</textarea></label>
       <button class="btn" type="submit">Salvar</button>
