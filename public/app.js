@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202611291539";
+  const VERSAO = "202611291622";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -84,7 +84,7 @@
       <div class="ajuda-item"><b>2. Cada um se cadastra</b>
         <p>Mande o link no grupo do WhatsApp. Quem não estiver na lista toca em <b>"Não achou seu nome?"</b> e entra informando como a família o chama.</p></div>
       <div class="ajuda-item"><b>👶 Crianças e quem não tem celular</b>
-        <p>O pai, a mãe ou outro responsável adiciona a pessoa em "Crianças e quem não tem celular". Pelo botão <b>"Ver como"</b>, ele preenche os desejos dela, vê quem ela tirou e cuida do presente. No sorteio, <b>a criança nunca tira o próprio responsável</b>. Na lista aparece assim: "Joãozinho (responsável: Éber)". <b>Não cadastre crianças na sua lista de nomes</b>: deixe o responsável adicionar, para que ela fique ligada a ele.</p></div>
+        <p>O pai, a mãe ou outro responsável adiciona a pessoa em "Crianças e quem não tem celular". Pelo botão <b>"Ver como"</b>, ele preenche os desejos dela, vê quem ela tirou e cuida do presente. No sorteio, <b>a criança nunca tira o próprio responsável</b>. Na lista aparece assim: "Joãozinho (responsável: Éber)". <b>Quer cadastrar as crianças você mesmo?</b> Coloque o nome na lista e toque em <b>"👶 Responsável"</b> ao lado dele para escolher quem cuida dela (atalho: escreva "Joãozinho &gt; Éber"). Quando o responsável abrir o link, a criança fica ligada a ele automaticamente.</p></div>
       <div class="ajuda-item"><b>🎲 Sorteio</b>
         <p>Só você, que organiza, sorteia. O botão libera quando todos os nomes da lista tiverem se identificado (ou forem removidos). <b>Nem você vê quem tirou quem</b>: cada um vê só o próprio amigo. Se precisar, dá para refazer o sorteio.</p></div>
       <div class="ajuda-item"><b>✏️ Correções</b>
@@ -102,7 +102,7 @@
       <div class="ajuda-item"><b>2. Conte o que gostaria de ganhar</b>
         <p>Em "Meus desejos", escreva algumas ideias de presente. Se quiser, coloque a faixa de idade, os tamanhos (roupa e calçado), o que prefere não ganhar e um pedido de oração. Só quem tirar você vai ver.</p></div>
       <div class="ajuda-item"><b>👶 Tem filhos ou alguém sem celular?</b>
-        <p>Em <b>"Crianças e quem não tem celular"</b>, adicione o nome de cada um. Mas atenção: <b>se o organizador já cadastrou o nome da criança na lista, não adicione de novo</b>. Avise o organizador para tirar o nome da lista e então adicione por aqui, para ela ficar ligada a você. Depois, no botão <b>"Ver como"</b>, escolha o nome da criança para preencher os desejos dela. No sorteio, <b>a criança nunca tira você</b>.</p></div>
+        <p>Em <b>"Crianças e quem não tem celular"</b>, adicione o nome de cada um. Se o organizador já cadastrou a criança e indicou você como responsável, <b>ela aparece com você sozinha</b>: não precisa adicionar de novo. Depois, no botão <b>"Ver como"</b>, escolha o nome da criança para preencher os desejos dela. No sorteio, <b>a criança nunca tira você</b>.</p></div>
       <div class="ajuda-item"><b>🎁 Depois do sorteio</b>
         <p>Toque para ver quem você tirou. Ninguém mais vê, nem o organizador. Ore por essa pessoa, veja os desejos e as ideias de presente e marque <b>"Já comprei"</b>. Pelo correio secreto, você manda mensagens sem dizer quem é. Para ver quem cada criança tirou, use "Ver como".</p></div>
       <div class="ajuda-item"><b>✏️ Errou alguma coisa?</b>
@@ -111,6 +111,10 @@
     </div>`;
   const mostrarAjuda = (tipo) => janela(tipo === "participante" ? TEXTO_AJUDA_PARTICIPANTE : TEXTO_AJUDA);
   const botaoAjudaParticipante = `<button class="btn secundario btn-ajuda" type="button" data-ajuda="participante">❓ Como participar</button>`;
+
+  const avisarSemResponsavel = (nomes) => {
+    if (nomes && nomes.length) setTimeout(() => aviso(`Não achei o responsável de: ${nomes.join(", ")}. Toque em "Responsável" ao lado do nome para escolher.`), 1600);
+  };
 
   // Confirmação bem visível de que a pessoa entrou no sorteio
   const boasVindas = (nomeGrupo, nome) => janela(`
@@ -260,8 +264,9 @@
         <label>Data da revelação<input name="dataRevelacao" type="date" required value="${ano}-12-24"></label>
         <label>Valor sugerido<input name="valor" maxlength="30" placeholder="ex.: até R$ 80"></label>
         <label>Quem vai participar? <small>(opcional — um nome por linha)</small>
-          <textarea name="nomes" rows="5" placeholder="Vó Maria&#10;Tio João&#10;Ana"></textarea></label>
+          <textarea name="nomes" rows="5" placeholder="Vó Maria&#10;Tio João&#10;Joãozinho &gt; Tio João"></textarea></label>
         <p class="pequeno">Cada pessoa abre o link, acha o próprio nome e toca em <b>"Sou eu"</b>. Quem não estiver na lista pode entrar informando o nome.</p>
+        <p class="pequeno">👶 <b>Criança ou quem não tem celular?</b> Depois de criar, toque em <b>"Responsável"</b> ao lado do nome e escolha quem cuida dela. Atalho: escreva <b>Joãozinho &gt; Éber</b>.</p>
         <button class="btn grande" type="submit">Criar e convidar</button>
       </form>`;
     $("#f").onsubmit = async (e) => {
@@ -269,7 +274,7 @@
       const d = Object.fromEntries(new FormData(e.target));
       d.nomes = String(d.nomes || "").split(/\n|,|;/).map((n) => n.trim()).filter(Boolean);
       const r = await tentar(() => api.criarEvento(d), e.target.querySelector("button"));
-      if (r) ir(`#/e/${r.eventId}`);
+      if (r) { avisarSemResponsavel(r.semResponsavel); ir(`#/e/${r.eventId}`); }
     };
   }
 
@@ -355,14 +360,18 @@
         <form class="cartao" id="fNomes">
           <h3>➕ Cadastrar nomes na lista</h3>
           <p class="pequeno">Cada pessoa vai achar o próprio nome pelo link e tocar em "Sou eu". Um nome por linha.</p>
-          <textarea name="nomes" rows="3" placeholder="Vó Maria&#10;Tio João"></textarea>
+          <textarea name="nomes" rows="3" placeholder="Vó Maria&#10;Joãozinho &gt; Tio João"></textarea>
+          <p class="pequeno">👶 <b>Criança ou quem não tem celular?</b> Depois de adicionar, toque em <b>"Responsável"</b> ao lado do nome e escolha quem cuida dela. Atalho: escreva <b>Joãozinho &gt; Éber</b>.</p>
           <button class="btn secundario" type="submit">Adicionar à lista</button>
         </form>`);
       const pend = ev.pendentes || [];
+      const pendCriancas = ev.participantes.filter((p) => p.esperaResponsavel);
+      const pendAdultos = ev.participantes.filter((p) => p.vaga && !p.esperaResponsavel).map((p) => p.nome);
       partes.push(ev.souOrganizador
         ? `<section class="cartao destaque"><h3>Pronto para sortear?</h3>
             <p>Espere todos entrarem. Depois do sorteio ninguém mais entra.</p>
-            ${pend.length ? `<p class="aviso-pendente">⏳ Ainda falta se identificar: <b>${pend.map(esc).join(", ")}</b>. Peça para abrirem o link e tocarem no próprio nome, ou remova da lista.</p>` : ""}
+            ${pendAdultos.length ? `<p class="aviso-pendente">⏳ Ainda falta se identificar: <b>${pendAdultos.map(esc).join(", ")}</b>. Peça para abrirem o link e tocarem no próprio nome, ou remova da lista.</p>` : ""}
+            ${pendCriancas.length ? `<p class="aviso-pendente">👶 Esperando o responsável abrir o link: <b>${pendCriancas.map((p) => `${esc(p.nome)} (${esc(p.responsavel)})`).join(", ")}</b>.</p>` : ""}
             <button class="btn grande" data-acao="sortear" ${ev.total < 3 || pend.length ? "disabled" : ""}>🎲 Sortear agora</button>
             ${ev.total < 3 ? `<p class="pequeno">São necessárias pelo menos 3 pessoas.</p>` : ""}</section>`
         : `<section class="cartao"><p class="suave">⏳ Aguardando o organizador fazer o sorteio. Volte por este mesmo link depois.</p></section>`);
@@ -380,6 +389,7 @@
     }
     partes.push(rodape());
     app().innerHTML = partes.join("");
+    if (ev.assumidas && ev.assumidas.length) aviso(`${ev.assumidas.join(", ")} agora ${ev.assumidas.length > 1 ? "estão ligados" : "está ligado(a)"} a você. Use "Ver como" para preencher os desejos.`);
     if (estado.focarDesejos) {
       estado.focarDesejos = false;
       const alvo = $("#fPerfil");
@@ -475,7 +485,8 @@
       <h3>Quem já entrou (${ev.participantes.length})</h3>
       ${ev.souOrganizador && ev.status === "sorteado" ? `<p class="progresso">🛍️ ${ev.compraram || 0} de ${ev.total} já compraram o presente</p>` : ""}
       <ul class="pessoas">${ev.participantes.map((p) => `
-        <li class="${p.vaga ? "pendente" : ""}"><span>${esc(p.nome)}${p.id === ev.eu.id ? " <em>(você)</em>" : ""}${p.responsavel ? ` <em class="resp">(responsável: ${esc(p.responsavel)})</em>` : ""}${p.vaga ? ` <em class="aguardando">⏳ ainda não se identificou</em>` : ""}${p.email ? `<small class="email">${esc(p.email)}</small>` : ""}${p.aguardandoAcesso ? ` <em class="aguardando">aguardando novo acesso</em>` : ""}</span>
+        <li class="${p.vaga ? "pendente" : ""}"><span>${esc(p.nome)}${p.id === ev.eu.id ? " <em>(você)</em>" : ""}${p.responsavel ? ` <em class="resp">(responsável: ${esc(p.responsavel)})</em>` : ""}${p.esperaResponsavel ? ` <em class="aguardando">⏳ entra quando ${esc(p.responsavel)} abrir o link</em>` : p.vaga ? ` <em class="aguardando">⏳ ainda não se identificou</em>` : ""}${p.email ? `<small class="email">${esc(p.email)}</small>` : ""}${p.aguardandoAcesso ? ` <em class="aguardando">aguardando novo acesso</em>` : ""}</span>
+        ${ev.souOrganizador && ev.status === "aberto" && p.vaga && api.definirResponsavel ? `<button class="mini" data-acao="escolherResp" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">👶 Responsável</button>` : ""}
         ${ev.souOrganizador && ev.status === "aberto" && p.id !== ev.eu.id && api.removerParticipante ? `<button class="mini perigo" data-acao="removerPessoa" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Remover</button>` : ""}
         ${ev.souOrganizador && api.reenviarAcesso && p.id !== ev.eu.id && !p.responsavel && !p.vaga ? `<button class="mini" data-acao="reenviar" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Reenviar acesso</button>` : ""}</li>`).join("")}
       </ul>
@@ -621,6 +632,25 @@
         const r = await tentar(() => api.sortear({ eventId: ev.id, refazer: true }), b);
         if (r) { estado.revelado = {}; aviso("Sorteio refeito! 🎉 Avise o grupo."); render(); }
       }
+      if (a === "escolherResp") {
+        const vaga = ev.participantes.find((p) => p.id === b.dataset.id);
+        // candidatos: quem não é dependente nem criança esperando responsável
+        const cands = ev.participantes.filter((p) => p.id !== vaga.id && !p.responsavel);
+        const r = await janela(`
+          <h3>👶 Quem é o responsável por ${esc(vaga.nome)}?</h3>
+          <p class="pequeno">Use para criança ou quem não tem celular. Quando o responsável abrir o link, ${esc(vaga.nome)} fica ligado(a) a ele, que preenche os desejos e vê quem ${esc(vaga.nome)} tirou. No sorteio, ${esc(vaga.nome)} nunca tira o próprio responsável.</p>
+          <div class="vagas">${cands.map((c) => `<button class="btn secundario vaga-btn" data-resp="${esc(c.id)}">${esc(c.nome)}${c.id === ev.eu.id ? " (você)" : ""}${c.vaga ? " <small>(ainda não entrou)</small>" : ""}</button>`).join("")}</div>
+          <div class="linha">
+            ${vaga.esperaResponsavel ? `<button class="btn texto" data-resp="__nenhum">Tem celular (tirar responsável)</button>` : ""}
+            <button class="btn secundario" data-resp="__cancelar">Cancelar</button></div>`);
+        if (!r || r === "__cancelar") return;
+        const responsavelId = r === "__nenhum" ? "" : r;
+        if (await tentar(() => api.definirResponsavel({ eventId: ev.id, vagaId: vaga.id, responsavelId }), b)) {
+          aviso(responsavelId ? `${vaga.nome} vai ficar com ${(cands.find((c) => c.id === r) || {}).nome}.` : `${vaga.nome} vai entrar pelo próprio celular.`);
+          render();
+        }
+        return;
+      }
       if (a === "removerPessoa") {
         if (!(await confirmar(`Remover <b>${esc(b.dataset.nome)}</b> da lista?<br><br>Use também para desfazer quando alguém tocou no nome errado.`, "Remover"))) return;
         if (await tentar(() => api.removerParticipante({ eventId: ev.id, id: b.dataset.id }), b)) { aviso("Removido da lista."); render(); }
@@ -677,7 +707,7 @@
       e.preventDefault();
       const nomes = fn.querySelector("textarea").value.split(/\n|,|;/).map((n) => n.trim()).filter(Boolean);
       const r = await tentar(() => api.adicionarNomes({ eventId: ev.id, nomes }), fn.querySelector("button"));
-      if (r) { aviso(`${r.total} nome(s) adicionados. Mande o link no grupo!`); render(); }
+      if (r) { aviso(`${r.total} nome(s) adicionados. Mande o link no grupo!`); avisarSemResponsavel(r.semResponsavel); render(); }
     };
     const fd = $("#fDep");
     if (fd) fd.onsubmit = async (e) => {

@@ -20,12 +20,13 @@ const textoToast = (pg) => pg.locator(".toast").allInnerTexts().then((x) => x.jo
 
 const org = await pessoa("lincolncorp@gmail.com", "Éber Lincoln");
 await org.getByRole("link", { name: /Criar amigo secreto/ }).click();
-await org.getByLabel(/Quem vai participar/).fill("Vó Maria");
+await org.getByLabel(/Quem vai participar/).fill("Vó Maria\nNetinha > Vó Maria");
 await org.getByRole("button", { name: /Criar e convidar/ }).click();
 await org.waitForURL(/#\/e\//);
 const link = org.url();
 await org.getByRole("heading", { name: /Convide a família/ }).waitFor({ timeout: 8000 }).catch(() => {});
 ok(await org.getByRole("heading", { name: /Convide a família/ }).isVisible(), "organizador cria o grupo");
+ok((await org.locator(".pessoas").last().innerText()).includes("entra quando Vó Maria abrir o link"), "criança pré-cadastrada espera a Vó (responsável indicado)");
 await org.getByLabel(/Lista de desejos/).fill("Livro devocional");
 await org.getByRole("button", { name: "Salvar" }).click();
 await org.waitForTimeout(1000);
@@ -69,10 +70,13 @@ const conv = [];
   await p.getByRole("heading", { name: /Ache seu nome/ }).waitFor({ timeout: 8000 }).catch(() => {});
   ok(await p.getByRole("button", { name: /Sou eu: Vó Maria/ }).isVisible(), "Vó vê 'Sou eu: Vó Maria'");
   ok(await p.locator('input[type="password"]').count() === 0, "nenhum campo de senha");
+  ok(await p.getByRole("button", { name: /Sou eu: Netinha/ }).count() === 0, "criança não aparece para 'Sou eu'");
   await p.getByRole("button", { name: /Sou eu: Vó Maria/ }).click(); await p.locator("[data-resp=sim]").click(); await p.waitForTimeout(2000);
   ok(/Você entrou no sorteio/.test(await p.locator(".boas-vindas").innerText().catch(() => "")), "Vó vê 'Você entrou no sorteio'");
   await p.locator(".boas-vindas [data-resp=sim]").click(); await p.waitForTimeout(800);
   ok(await p.locator("#estouDentro").isVisible(), "Vó vê o cartão 'Você está participando'");
+  ok(await p.locator(".persona-op", { hasText: "Netinha" }).isVisible(), "Vó assumiu a Netinha (Ver como) no banco real");
+  ok((await p.locator(".pessoas").last().innerText()).includes("Netinha (responsável: Vó Maria)"), "lista: 'Netinha (responsável: Vó Maria)'");
   ok(await p.getByRole("heading", { name: /O que você gostaria/ }).isVisible(), "Vó se vinculou ao próprio nome (" + (await textoToast(p)) + ")");
   conv.push(p);
 }

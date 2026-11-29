@@ -39,6 +39,14 @@ service cloud.firestore {
           || (d.size() > 2 && tirou(e, d[2], alvo)) || (d.size() > 3 && tirou(e, d[3], alvo));
     }
     function depMeuDepois(e, id) { return getAfter(pDoc(e, id)) != null && getAfter(pDoc(e, id)).data.get('responsavelUid', '') == request.auth.uid; }
+    // responsável indicado pelo organizador para uma vaga: uma pessoa (ou outra vaga) que não seja ela mesma dependente
+    function respValido(e, eu) {
+      let r = request.resource.data.get('responsavel', '');
+      return r == '' || (r is string && r.size() <= 40 && r != eu
+        && getAfter(pDoc(e, r)) != null
+        && getAfter(pDoc(e, r)).data.get('responsavelUid', '') == ''
+        && getAfter(pDoc(e, r)).data.get('responsavel', '') == '');
+    }
     function listaDepsValida(e) {
       let d = request.resource.data.get('dependentes', []);
       return d is list && d.size() <= 4
@@ -88,12 +96,18 @@ service cloud.firestore {
           && (!('deVaga' in request.resource.data)
               || (exists(pDoc(e, request.resource.data.deVaga))
                   && get(pDoc(e, request.resource.data.deVaga)).data.get('vaga', false) == true
+                  && get(pDoc(e, request.resource.data.deVaga)).data.get('responsavel', '') == ''
                   && !existsAfter(pDoc(e, request.resource.data.deVaga))));
         // organizador pré-cadastra nomes
         allow create: if logado() && uid.matches('vaga_[A-Za-z0-9]{6,30}') && organizador(e)
           && ev(e).status == 'aberto'
-          && request.resource.data.keys().hasOnly(['nome', 'entrouEm', 'vaga'])
-          && request.resource.data.vaga == true && txt(request.resource.data.nome, 40);
+          && request.resource.data.keys().hasOnly(['nome', 'entrouEm', 'vaga', 'responsavel'])
+          && request.resource.data.vaga == true && txt(request.resource.data.nome, 40)
+          && respValido(e, uid);
+        // organizador indica ou tira o responsável de uma vaga
+        allow update: if logado() && organizador(e) && ev(e).status == 'aberto' && ehVaga()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['responsavel'])
+          && respValido(e, uid);
         // adicionar dependente: só quem participa, para si como responsável, no mesmo lote que atualiza sua lista
         allow create: if logado() && uid.matches('dep_[A-Za-z0-9]{6,30}') && membro(e)
           && evDepois(e).status == 'aberto'
@@ -119,6 +133,12 @@ service cloud.firestore {
         allow delete: if logado() && ehVaga() && ev(e).status == 'aberto'
           && getAfter(pDoc(e, request.auth.uid)) != null
           && getAfter(pDoc(e, request.auth.uid)).data.get('deVaga', '') == uid;
+        // o responsável indicado assume a criança: a vaga some no mesmo lote em que ele a adiciona como dependente
+        allow delete: if logado() && ehVaga() && ev(e).status == 'aberto'
+          && resource.data.get('responsavel', '') != ''
+          && getAfter(pDoc(e, request.auth.uid)) != null
+          && (resource.data.responsavel == request.auth.uid
+              || resource.data.responsavel == getAfter(pDoc(e, request.auth.uid)).data.get('deVaga', '-'));
         // organizador remove qualquer pessoa (menos ele mesmo) antes do sorteio
         allow delete: if logado() && organizador(e) && ev(e).status == 'aberto' && uid != request.auth.uid;
       }

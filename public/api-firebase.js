@@ -38,6 +38,17 @@ function sortear(ids, proibido = () => false) {
 
 const novoId = (prefixo) => prefixo + Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 56]).join("");
 const limparNomes = (lista) => [...new Set((lista || []).map((n) => String(n || "").trim().slice(0, 40)).filter(Boolean))].slice(0, 80);
+// "Joãozinho > Éber" = Joãozinho precisa de responsável, e o responsável é Éber
+export const lerEntradas = (lista) => {
+  const vistos = new Set(), saida = [];
+  for (const linha of lista || []) {
+    const [a, b] = String(linha || "").split(">");
+    const nome = String(a || "").trim().slice(0, 40), resp = String(b || "").trim().slice(0, 40);
+    if (!nome || vistos.has(nome.toLowerCase())) continue;
+    vistos.add(nome.toLowerCase()); saida.push({ nome, resp });
+  }
+  return saida.slice(0, 80);
+};
 const corta = (v, n) => String(v ?? "").trim().slice(0, n);
 
 export function criarApi(config) {
@@ -92,13 +103,44 @@ export function criarApi(config) {
     email: auth.currentUser.email || "", nome: corta(auth.currentUser.displayName, 60),
   }).catch(() => {});
 
-  // nomes pré-cadastrados pelo organizador (cada um vira uma "vaga" até a pessoa se vincular)
-  async function criarVagas(eventId, nomes) {
-    for (let i = 0; i < nomes.length; i += 400) {
-      const b = writeBatch(db);
-      nomes.slice(i, i + 400).forEach((n, k) => b.set(sub(eventId, "participantes", novoId("vaga_")), { nome: n, entrouEm: Date.now() + i + k, vaga: true }));
-      await b.commit();
-    }
+  // nomes pré-cadastrados pelo organizador (cada um vira uma "vaga" até a pessoa se vincular).
+  // Uma vaga pode indicar um responsável (criança / sem celular): quando ele entrar, ela vira dependente dele.
+  async function criarVagas(eventId, entradas) {
+    const lista = await getDocs(collection(db, "eventos", eventId, "participantes"));
+    const porNome = {};
+    lista.docs.forEach((p) => { const x = p.data(); if (!x.responsavelUid && !x.responsavel) porNome[(x.nome || "").toLowerCase()] = p.id; });
+    const novas = entradas.map((en) => ({ ...en, id: novoId("vaga_") }));
+    novas.forEach((n) => { if (!n.resp) porNome[n.nome.toLowerCase()] ??= n.id; });
+    const semResponsavel = [];
+    const b = writeBatch(db);
+    novas.forEach((n, k) => {
+      const dados = { nome: n.nome, entrouEm: Date.now() + k, vaga: true };
+      if (n.resp) {
+        const r = porNome[n.resp.toLowerCase()];
+        if (r && r !== n.id) dados.responsavel = r; else semResponsavel.push(n.nome);
+      }
+      b.set(sub(eventId, "participantes", n.id), dados);
+    });
+    await b.commit();
+    return { semResponsavel };
+  }
+
+  // Quem foi indicado como responsável assume as crianças cadastradas pelo organizador
+  async function assumirCriancas(eventId, docs) {
+    const meu = docs.find((p) => p.id === uid()); if (!meu) return [];
+    const chaves = [uid(), meu.data().deVaga].filter(Boolean);
+    const atuais = meu.data().dependentes || [];
+    const minhas = docs.filter((p) => p.data().vaga && chaves.includes(p.data().responsavel)).slice(0, Math.max(0, 4 - atuais.length));
+    if (!minhas.length) return [];
+    const novos = minhas.map(() => novoId("dep_"));
+    const b = writeBatch(db);
+    b.update(sub(eventId, "participantes", uid()), { dependentes: [...atuais, ...novos] });
+    minhas.forEach((v, i) => {
+      b.set(sub(eventId, "participantes", novos[i]), { nome: v.data().nome, entrouEm: v.data().entrouEm || Date.now(), responsavelUid: uid() });
+      b.delete(sub(eventId, "participantes", v.id));
+    });
+    await b.commit();
+    return minhas.map((v) => v.data().nome);
   }
 
   const proteger = (f) => async (d = {}) => {
@@ -144,10 +186,11 @@ export function criarApi(config) {
       b.set(sub(ref.id, "participantes", uid()), { nome: meuNome, entrouEm: serverTimestamp() });
       await b.commit();
       await gravarContato(ref.id);
-      const nomes = limparNomes(d.nomes).filter((n) => n.toLowerCase() !== meuNome.toLowerCase());
-      if (nomes.length) await criarVagas(ref.id, nomes);
+      const nomes = lerEntradas(d.nomes).filter((n) => n.nome.toLowerCase() !== meuNome.toLowerCase());
+      let semResponsavel = [];
+      if (nomes.length) ({ semResponsavel } = await criarVagas(ref.id, nomes));
       await registrar(ref.id, nome);
-      return { eventId: ref.id };
+      return { eventId: ref.id, semResponsavel };
     }),
 
     verEvento: proteger(async ({ eventId }) => {
@@ -158,17 +201,23 @@ export function criarApi(config) {
         let vagas = [];
         if (e.status === "aberto") {
           const q = await getDocs(query(collection(db, "eventos", eventId, "participantes"), where("vaga", "==", true))).catch(() => null);
-          vagas = q ? q.docs.map((v) => ({ id: v.id, nome: v.data().nome, em: v.data().entrouEm })).sort((a, b) => (a.em || 0) - (b.em || 0)) : [];
+          vagas = q ? q.docs.filter((v) => !v.data().responsavel).map((v) => ({ id: v.id, nome: v.data().nome, em: v.data().entrouEm })).sort((a, b) => (a.em || 0) - (b.em || 0)) : [];
         }
         return { ...base, souParticipante: false, acessoRemovido: false, vagas };
       }
 
-      const lista = await getDocs(query(collection(db, "eventos", eventId, "participantes"), orderBy("entrouEm")));
+      const listar = () => getDocs(query(collection(db, "eventos", eventId, "participantes"), orderBy("entrouEm")));
+      let lista = await listar();
+      let assumidas = [];
+      if (e.status === "aberto") assumidas = await assumirCriancas(eventId, lista.docs).catch((er) => { console.warn("[DivinoPresente] assumir", er && er.code); return []; });
+      if (assumidas.length) lista = await listar();
       const ids = lista.docs.map((p) => p.id);
       const souOrganizador = e.organizadorUid === uid();
       base.status = await limparSeVencido(eventId, e, ids);
 
       const nomes = Object.fromEntries(lista.docs.map((p) => [p.id, p.data().nome]));
+      // vaga reivindicada some; quem a reivindicou guarda deVaga
+      lista.docs.forEach((p) => { if (p.data().deVaga) nomes[p.data().deVaga] = p.data().nome; });
       const depsIds = lista.docs.filter((p) => p.data().responsavelUid === uid()).map((p) => p.id);
       // dados de cada "pessoa" que eu represento: eu e meus dependentes
       const pessoa = async (id) => {
@@ -196,12 +245,14 @@ export function criarApi(config) {
         ...base, total: ids.length, souParticipante: true, souOrganizador, compraram,
         participantes: lista.docs.map((p) => ({
           id: p.id, nome: p.data().nome,
-          responsavel: p.data().responsavelUid ? nomes[p.data().responsavelUid] || "?" : "",
+          responsavel: p.data().responsavelUid ? nomes[p.data().responsavelUid] || "?" : p.data().responsavel ? nomes[p.data().responsavel] || "?" : "",
+          responsavelId: p.data().responsavel || "",
+          esperaResponsavel: !!(p.data().vaga && p.data().responsavel),
           meuDependente: p.data().responsavelUid === uid(),
           vaga: !!p.data().vaga, email: souOrganizador ? emails[p.id] || "" : undefined,
         })),
         pendentes: lista.docs.filter((p) => p.data().vaga).map((p) => p.data().nome),
-        eu: pessoas[0], pessoas,
+        eu: pessoas[0], pessoas, assumidas, deVaga: (lista.docs.find((p) => p.id === uid())?.data().deVaga) || "",
       };
     }),
 
@@ -251,6 +302,7 @@ export function criarApi(config) {
       if (e.status !== "aberto") throw new Error("O sorteio já foi feito; não dá mais para entrar.");
       const v = await getDoc(sub(eventId, "participantes", vagaId));
       if (!v.exists() || !v.data().vaga) throw new Error("Esse nome já foi escolhido por outra pessoa. Se for você, fale com o organizador.");
+      if (v.data().responsavel) throw new Error("Esse nome é de alguém que entra pelo responsável. Fale com o organizador.");
       const b = writeBatch(db);
       b.set(sub(eventId, "participantes", uid()), { nome: v.data().nome, entrouEm: v.data().entrouEm || serverTimestamp(), deVaga: vagaId });
       b.delete(sub(eventId, "participantes", vagaId));
@@ -264,9 +316,19 @@ export function criarApi(config) {
       const e = await carregar(eventId);
       if (e.organizadorUid !== uid()) throw new Error("Só o organizador pode cadastrar nomes.");
       if (e.status !== "aberto") throw new Error("Depois do sorteio não dá mais para adicionar pessoas.");
-      const lista = limparNomes(nomes); if (!lista.length) throw new Error("Escreva pelo menos um nome.");
-      await criarVagas(eventId, lista);
-      return { total: lista.length };
+      const lista = lerEntradas(nomes); if (!lista.length) throw new Error("Escreva pelo menos um nome.");
+      const { semResponsavel } = await criarVagas(eventId, lista);
+      return { total: lista.length, semResponsavel };
+    }),
+
+    // Organizador indica (ou tira) o responsável de um nome da lista que ainda não se identificou
+    definirResponsavel: proteger(async ({ eventId, vagaId, responsavelId }) => {
+      const e = await carregar(eventId);
+      if (e.organizadorUid !== uid()) throw new Error("Só o organizador pode fazer isso.");
+      if (e.status !== "aberto") throw new Error("Depois do sorteio não dá mais para mudar.");
+      if (responsavelId === vagaId) throw new Error("Escolha outra pessoa como responsável.");
+      await updateDoc(sub(eventId, "participantes", vagaId), { responsavel: responsavelId || "" });
+      return { ok: true };
     }),
 
     removerParticipante: proteger(async ({ eventId, id }) => {

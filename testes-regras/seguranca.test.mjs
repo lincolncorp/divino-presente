@@ -199,5 +199,40 @@ await t("[isolamento] vincular-se a vaga de outro grupo", assertFails((async () 
   const d = db("y"); const b = d.batch();
   b.set(d.collection("eventos").doc("ev1").collection("participantes").doc("y"), { nome: "y", entrouEm: 1, deVaga: "vaga_tiojoao1" });
   return b.commit(); })()));
+// ===== criança pré-cadastrada pelo organizador com responsável indicado =====
+{ const d = db("o5"); const b = d.batch(); const e5 = d.collection("eventos").doc("ev5");
+  b.set(e5, { nome: "G5", valor: "", dataRevelacao: "2026-12-24", organizadorUid: "o5", status: "aberto", rodada: 0 });
+  b.set(e5.collection("participantes").doc("o5"), { nome: "Org", entrouEm: 1 }); await b.commit(); }
+const e5 = (u) => db(u).collection("eventos").doc("ev5");
+const p5 = (u, id) => e5(u).collection("participantes").doc(id);
+await t("organizador cria vaga da mãe", assertSucceeds(p5("o5", "vaga_mae00001").set({ nome: "Mãe", entrouEm: 2, vaga: true })));
+await t("organizador cria criança com responsável = vaga da mãe", assertSucceeds(p5("o5", "vaga_filho0001").set({ nome: "Filho", entrouEm: 3, vaga: true, responsavel: "vaga_mae00001" })));
+await t("organizador cria criança ligada a ele mesmo", assertSucceeds(p5("o5", "vaga_bebe00001").set({ nome: "Bebê", entrouEm: 3, vaga: true, responsavel: "o5" })));
+await t("responsável inexistente", assertFails(p5("o5", "vaga_x00000001").set({ nome: "X", entrouEm: 3, vaga: true, responsavel: "ninguem" })));
+await t("criança como responsável de outra criança", assertFails(p5("o5", "vaga_x00000002").set({ nome: "X", entrouEm: 3, vaga: true, responsavel: "vaga_filho0001" })));
+await t("responsável de si mesma", assertFails(p5("o5", "vaga_x00000003").set({ nome: "X", entrouEm: 3, vaga: true, responsavel: "vaga_x00000003" })));
+await t("não-organizador indica responsável", assertFails(p5("intruso", "vaga_mae00001").update({ responsavel: "o5" })));
+await t("organizador troca o responsável", assertSucceeds(p5("o5", "vaga_filho0001").update({ responsavel: "o5" })));
+await t("organizador volta o responsável para a mãe", assertSucceeds(p5("o5", "vaga_filho0001").update({ responsavel: "vaga_mae00001" })));
+await t("organizador muda o nome junto (não pode)", assertFails(p5("o5", "vaga_filho0001").update({ responsavel: "o5", nome: "Outro" })));
+async function vincular5(u, vaga, nome) {
+  const d = db(u); const b = d.batch(); const ev = d.collection("eventos").doc("ev5");
+  b.set(ev.collection("participantes").doc(u), { nome, entrouEm: 3, deVaga: vaga });
+  b.delete(ev.collection("participantes").doc(vaga)); return b.commit();
+}
+await t("ninguém se vincula à vaga de criança ('Sou eu' no filho)", assertFails(vincular5("espertinho", "vaga_filho0001", "Filho")));
+await t("mãe se vincula à própria vaga", assertSucceeds(vincular5("mae", "vaga_mae00001", "Mãe")));
+async function assumir(u, vaga, depId, deps = [depId]) {
+  const d = db(u); const b = d.batch(); const ev = d.collection("eventos").doc("ev5");
+  b.update(ev.collection("participantes").doc(u), { dependentes: deps });
+  b.set(ev.collection("participantes").doc(depId), { nome: "Filho", entrouEm: 3, responsavelUid: u });
+  b.delete(ev.collection("participantes").doc(vaga)); return b.commit();
+}
+await t("outro membro tenta assumir a criança da mãe", assertFails((async () => {
+  await p5("tia", "tia").set({ nome: "Tia", entrouEm: 4 }); return assumir("tia", "vaga_filho0001", "dep_roubo00001"); })()));
+await t("mãe assume a criança indicada para ela", assertSucceeds(assumir("mae", "vaga_filho0001", "dep_filho00001")));
+await t("mãe preenche os desejos do filho", assertSucceeds(e5("mae").collection("perfis").doc("dep_filho00001").set({ desejos: "bola", oracao: "", faixa: "", roupa: "", calcado: "", tamanhos: "", evitar: "" })));
+await t("organizador assume o bebê ligado a ele", assertSucceeds(assumir("o5", "vaga_bebe00001", "dep_bebe000001")));
+await t("[isolamento] organizador do ev5 não indica responsável no ev4", assertFails(docEv("o5", "ev4").collection("participantes").doc("vaga_x00000009").set({ nome: "x", entrouEm: 1, vaga: true, responsavel: "o4" })));
 console.log(`OK: ${ok}  FALHAS: ${falhas.length}`); falhas.forEach((f) => console.log(" ✗ " + f));
 await env.cleanup(); process.exit(falhas.length ? 1 : 0);

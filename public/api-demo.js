@@ -77,6 +77,33 @@
   }
   function avisar() { ouvintes.forEach((cb) => cb(usuario())); }
 
+  // "Joãozinho > Éber": nome que precisa de responsável, e quem é o responsável
+  function criarVagasDemo(e, linhas, excluir) {
+    const vistos = new Set(), novas = [], semResponsavel = [];
+    for (const linha of linhas || []) {
+      const [a, b] = String(linha || "").split(">");
+      const nome = String(a || "").trim().slice(0, 40), resp = String(b || "").trim().slice(0, 40);
+      if (!nome || vistos.has(nome.toLowerCase()) || (excluir && nome.toLowerCase() === excluir.toLowerCase())) continue;
+      vistos.add(nome.toLowerCase());
+      novas.push({ id: "vaga_" + rid(), uid: null, vaga: true, nome, resp, desejos: "", oracao: "", comprou: false, uidsAnteriores: [], acessoReiniciado: false });
+    }
+    e.participantes.push(...novas);
+    const porNome = (n) => e.participantes.find((p) => !p.responsavel && !p.respVaga && !p.resp && p.nome.toLowerCase() === n.toLowerCase());
+    novas.forEach((v) => {
+      if (v.resp) { const r = porNome(v.resp); if (r && r !== v) v.respVaga = r.id; else semResponsavel.push(v.nome); }
+      delete v.resp;
+    });
+    return { total: novas.length, semResponsavel };
+  }
+  // quem foi indicado como responsável assume as crianças ao abrir o grupo
+  function assumirDemo(e, me) {
+    const nomes = [];
+    if (e.status !== "aberto") return nomes;
+    let livres = 4 - e.participantes.filter((p) => p.responsavel === me.id).length;
+    e.participantes.forEach((p) => { if (p.vaga && p.respVaga === me.id && livres > 0) { p.vaga = false; p.responsavel = me.id; delete p.respVaga; p.id = "dep_" + rid(); livres--; nomes.push(p.nome); } });
+    return nomes;
+  }
+
   const acoes = {
     criarEvento(u, d) {
       if (!d.nome || !d.meuNome || !d.dataRevelacao) erro("Preencha nome, seu nome e data.");
@@ -86,25 +113,25 @@
         status: "aberto", compraram: 0, pares: {}, conversas: {},
         participantes: [{ id: "p" + rid(), uid: u, nome: d.meuNome, desejos: "", oracao: "", comprou: false, uidsAnteriores: [], acessoReiniciado: false }],
       };
-      [...new Set((d.nomes || []).map((n) => String(n).trim().slice(0, 40)).filter((n) => n && n.toLowerCase() !== String(d.meuNome).toLowerCase()))]
-        .forEach((n) => ler().eventos[id].participantes.push({ id: "vaga_" + rid(), uid: null, vaga: true, nome: n, desejos: "", oracao: "", comprou: false, uidsAnteriores: [], acessoReiniciado: false }));
+      const { semResponsavel } = criarVagasDemo(ler().eventos[id], d.nomes, String(d.meuNome));
       (ler().usuarios[u] = ler().usuarios[u] || []).push(id);
-      return { eventId: id };
+      return { eventId: id, semResponsavel };
     },
     verEvento(u, d) {
       const e = ev(d.eventId), me = eu(e, u);
       const base = { id: d.eventId, nome: e.nome, valor: e.valor, dataRevelacao: e.dataRevelacao, status: e.status, total: e.participantes.length };
       if (!me) return { ...base, souParticipante: false, acessoRemovido: e.participantes.some((p) => (p.uidsAnteriores || []).includes(u)),
-        vagas: e.status === "aberto" ? e.participantes.filter((p) => p.vaga).map((p) => ({ id: p.id, nome: p.nome })) : [] };
+        vagas: e.status === "aberto" ? e.participantes.filter((p) => p.vaga && !p.respVaga).map((p) => ({ id: p.id, nome: p.nome })) : [] };
       const org = e.organizadorUid === u;
+      const assumidas = assumirDemo(e, me);
       const dados = (p) => ({ id: p.id, nome: p.nome, dependente: p !== me, desejos: p.desejos || "", oracao: p.oracao || "", faixa: p.faixa || "", roupa: p.roupa || "", calcado: p.calcado || "", tamanhos: p.tamanhos || "", evitar: p.evitar || "", comprou: !!p.comprou, acessoReiniciado: p === me ? me.acessoReiniciado : false });
       const pessoas = [me, ...e.participantes.filter((p) => p.responsavel === me.id)].map(dados);
       const nomePid = (pid) => (e.participantes.find((x) => x.id === pid) || {}).nome || "?";
       return {
         ...base, souParticipante: true, souOrganizador: org,
         compraram: org ? e.compraram : undefined,
-        participantes: e.participantes.map((p) => ({ id: p.id, nome: p.nome, aguardandoAcesso: org && !p.responsavel && !p.vaga ? !p.uid : undefined, vaga: !!p.vaga, email: org && p.uid ? "demo+" + p.uid + "@exemplo.com" : undefined, responsavel: p.responsavel ? nomePid(p.responsavel) : "", meuDependente: p.responsavel === me.id })),
-        eu: pessoas[0], pessoas, pendentes: e.participantes.filter((p) => p.vaga).map((p) => p.nome),
+        participantes: e.participantes.map((p) => ({ id: p.id, nome: p.nome, aguardandoAcesso: org && !p.responsavel && !p.vaga ? !p.uid : undefined, vaga: !!p.vaga, email: org && p.uid ? "demo+" + p.uid + "@exemplo.com" : undefined, responsavel: p.responsavel ? nomePid(p.responsavel) : p.respVaga ? nomePid(p.respVaga) : "", responsavelId: p.respVaga || "", esperaResponsavel: !!(p.vaga && p.respVaga), meuDependente: p.responsavel === me.id })),
+        eu: pessoas[0], pessoas, assumidas, pendentes: e.participantes.filter((p) => p.vaga).map((p) => p.nome),
       };
     },
     vincular(u, d) {
@@ -113,6 +140,7 @@
       if (eu(e, u)) return { nome: eu(e, u).nome };
       const v = e.participantes.find((p) => p.id === d.vagaId && p.vaga);
       if (!v) erro("Esse nome já foi escolhido por outra pessoa. Se for você, fale com o organizador.");
+      if (v.respVaga) erro("Esse nome é de alguém que entra pelo responsável. Fale com o organizador.");
       v.vaga = false; v.uid = u;
       (ler().usuarios[u] = ler().usuarios[u] || []).push(d.eventId);
       return { nome: v.nome };
@@ -121,10 +149,20 @@
       const e = ev(d.eventId);
       if (e.organizadorUid !== u) erro("Só o organizador pode cadastrar nomes.");
       if (e.status !== "aberto") erro("Depois do sorteio não dá mais para adicionar pessoas.");
-      const nomes = [...new Set((d.nomes || []).map((n) => String(n).trim().slice(0, 40)).filter(Boolean))];
-      if (!nomes.length) erro("Escreva pelo menos um nome.");
-      nomes.forEach((n) => e.participantes.push({ id: "vaga_" + rid(), uid: null, vaga: true, nome: n, desejos: "", oracao: "", comprou: false, uidsAnteriores: [], acessoReiniciado: false }));
-      return { total: nomes.length };
+      const r = criarVagasDemo(e, d.nomes);
+      if (!r.total) erro("Escreva pelo menos um nome.");
+      return r;
+    },
+    definirResponsavel(u, d) {
+      const e = ev(d.eventId);
+      if (e.organizadorUid !== u) erro("Só o organizador pode fazer isso.");
+      if (e.status !== "aberto") erro("Depois do sorteio não dá mais para mudar.");
+      const v = e.participantes.find((p) => p.id === d.vagaId && p.vaga) || erro("Essa pessoa já se identificou.");
+      if (!d.responsavelId) { delete v.respVaga; return { ok: true }; }
+      const r = e.participantes.find((p) => p.id === d.responsavelId);
+      if (!r || r === v || r.responsavel || r.respVaga) erro("Escolha outra pessoa como responsável.");
+      v.respVaga = r.id;
+      return { ok: true };
     },
     removerParticipante(u, d) {
       const e = ev(d.eventId), me = exigirEu(e, u);

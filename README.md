@@ -70,6 +70,7 @@ Tudo de um grupo (participantes, nomes da lista, desejos, crianças, pares, corr
 
 ## Crianças e pessoas sem celular (responsável)
 
+- **Pelo organizador, antes de todos entrarem:** ele coloca o nome da criança na lista e toca em **"👶 Responsável"** ao lado do nome para escolher quem cuida dela, que pode ser alguém que ainda nem entrou. Atalho na lista de nomes: `Joãozinho > Éber`. A criança não aparece para "Sou eu". Quando o responsável abre o link, ela passa a ser dele automaticamente, e o sorteio só libera depois disso.
 - **Como adicionar:** qualquer participante pode adicionar até 4 pessoas no cartão "Crianças e quem não tem celular". Elas ficam **vinculadas a ele (o responsável)**.
 - **O que o responsável faz:** com o seletor **"Ver como"**, preenche os desejos da criança, vê quem ela tirou, marca "já comprei" e usa o correio secreto por ela.
 - **Na lista do grupo:** aparece "Joãozinho (responsável: Éber)", o que também diferencia nomes iguais.
