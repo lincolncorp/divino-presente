@@ -180,5 +180,24 @@ await t("outro participante lê e-mail do tio", assertFails(ctt("ana", "tio").ge
 await t("organizador remove a vaga não usada", assertSucceeds(p4("o4", "vaga_vomaria1").delete()));
 await t("organizador desfaz vínculo errado (remove tio)", assertSucceeds(p4("o4", "tio").delete()));
 await t("participante remove outro", assertFails(p4("ana", "o4").delete()));
+// ===== ISOLAMENTO ENTRE GRUPOS (regra fundamental) =====
+// "a" participa do ev1; "r" é responsável no ev3; "o3"/"o4" organizam ev3/ev4; "tio" estava no ev4.
+const docEv = (u, e) => db(u).collection("eventos").doc(e);
+await t("[isolamento] membro do ev1 não lista participantes do ev3", assertFails(docEv("a", "ev3").collection("participantes").get()));
+await t("[isolamento] membro do ev1 não lê ficha no ev3", assertFails(docEv("a", "ev3").collection("participantes").doc("r").get()));
+await t("[isolamento] membro do ev3 não lê pares do ev1", assertFails(docEv("r", "ev1").collection("pares").doc("r").get()));
+await t("[isolamento] membro do ev3 não lê perfis do ev1", assertFails(docEv("x", "ev1").collection("perfis").doc("b").get()));
+await t("[isolamento] organizador do ev3 não grava pares no ev1", assertFails(docEv("o3", "ev1").collection("pares").doc("a").set({ recebe: "b" })));
+await t("[isolamento] organizador do ev3 não sorteia o ev1", assertFails(docEv("o3", "ev1").update({ status: "sorteado", rodada: 9 })));
+await t("[isolamento] organizador do ev3 não cria vaga no ev1", assertFails(docEv("o3", "ev1").collection("participantes").doc("vaga_intrusa1").set({ nome: "x", entrouEm: 1, vaga: true })));
+await t("[isolamento] responsável no ev3 não age pelo dependente no ev1", assertFails(docEv("r", "ev1").collection("perfis").doc("dep_crianca1").set({ desejos: "x", oracao: "", faixa: "", roupa: "", calcado: "", tamanhos: "", evitar: "" })));
+await t("[isolamento] responsável no ev3 não lê par do dependente no ev1", assertFails(docEv("r", "ev1").collection("pares").doc("dep_crianca1").get()));
+await t("[isolamento] dependente do ev3 não vira membro do ev1", assertFails(docEv("r", "ev1").collection("participantes").doc("dep_crianca1").set({ nome: "x", entrouEm: 1, responsavelUid: "r" })));
+await t("[isolamento] correio do ev3 não é lido do ev1", assertFails(docEv("r", "ev1").collection("conversas").doc("x").get()));
+await t("[isolamento] organizador do ev4 não lê e-mails do ev3", assertFails(docEv("o4", "ev3").collection("contatos").doc("r").get()));
+await t("[isolamento] vincular-se a vaga de outro grupo", assertFails((async () => {
+  const d = db("y"); const b = d.batch();
+  b.set(d.collection("eventos").doc("ev1").collection("participantes").doc("y"), { nome: "y", entrouEm: 1, deVaga: "vaga_tiojoao1" });
+  return b.commit(); })()));
 console.log(`OK: ${ok}  FALHAS: ${falhas.length}`); falhas.forEach((f) => console.log(" ✗ " + f));
 await env.cleanup(); process.exit(falhas.length ? 1 : 0);

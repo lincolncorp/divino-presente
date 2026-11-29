@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202611291216";
+  const VERSAO = "202611291316";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -74,6 +74,27 @@
       });
     });
   }
+  // Ajuda para quem organiza: os dois jeitos de cadastrar, crianças e o resto
+  const TEXTO_AJUDA = `
+    <div class="ajuda-texto">
+      <h3>❓ Como funciona</h3>
+      <p>Há <b>dois jeitos</b> de montar o amigo secreto, e dá para usar os dois juntos:</p>
+      <div class="ajuda-item"><b>1. Você cadastra os nomes</b>
+        <p>Ao criar o grupo (ou depois, em "Cadastrar nomes na lista"), escreva um nome por linha. Mande o link: cada pessoa entra com o Google, <b>acha o próprio nome e toca em "Sou eu"</b>. Ninguém precisa digitar nada.</p></div>
+      <div class="ajuda-item"><b>2. Cada um se cadastra</b>
+        <p>Mande o link no grupo do WhatsApp. Quem não estiver na lista toca em <b>"Não achou seu nome?"</b> e entra informando como a família o chama.</p></div>
+      <div class="ajuda-item"><b>👶 Crianças e quem não tem celular</b>
+        <p>O pai, a mãe ou outro responsável adiciona a pessoa em "Crianças e quem não tem celular". Pelo botão <b>"Ver como"</b>, ele preenche os desejos dela, vê quem ela tirou e cuida do presente. No sorteio, <b>a criança nunca tira o próprio responsável</b>. Na lista aparece assim: "Joãozinho (responsável: Éber)".</p></div>
+      <div class="ajuda-item"><b>🎲 Sorteio</b>
+        <p>Só você, que organiza, sorteia. O botão libera quando todos os nomes da lista tiverem se identificado (ou forem removidos). <b>Nem você vê quem tirou quem</b>: cada um vê só o próprio amigo. Se precisar, dá para refazer o sorteio.</p></div>
+      <div class="ajuda-item"><b>✏️ Correções</b>
+        <p>Alguém tocou no nome errado? Use <b>Remover</b> na lista e cadastre o nome de novo. Você também vê o e-mail de quem já entrou (só você vê).</p></div>
+      <div class="ajuda-item"><b>🙏 Durante o período</b>
+        <p>Cada um ora pela pessoa que tirou, conversa pelo correio secreto (anônimo) e marca "já comprei". Use "Compartilhar no grupo" para mandar o versículo do dia.</p></div>
+      <div class="linha"><button class="btn" data-resp="sim">Entendi</button></div>
+    </div>`;
+  const mostrarAjuda = () => janela(TEXTO_AJUDA);
+
   const confirmar = (msg, sim = "Confirmar") =>
     janela(`<p>${msg}</p><div class="linha"><button class="btn secundario" data-resp="nao">Cancelar</button><button class="btn" data-resp="sim">${esc(sim)}</button></div>`).then((r) => r === "sim");
 
@@ -203,7 +224,8 @@
   function telaCriar() {
     const ano = new Date().getMonth() === 11 && new Date().getDate() > 24 ? new Date().getFullYear() + 1 : new Date().getFullYear();
     app().innerHTML = `
-      <header class="topo"><a href="#/" class="voltar">‹ Voltar</a><h2>Novo amigo secreto</h2></header>
+      <header class="topo"><a href="#/" class="voltar">‹ Voltar</a><h2>Novo amigo secreto</h2>
+        <button class="btn secundario btn-ajuda" type="button" data-ajuda>❓ Como funciona</button></header>
       <form class="cartao" id="f">
         <label>Nome do amigo secreto<input name="nome" required maxlength="60" value="Amigo Secreto da Família ${ano}"></label>
         <label>Seu nome (como a família te chama)<input name="meuNome" required maxlength="40" value="${esc((usuario.nome || "").split(" ")[0])}"></label>
@@ -341,6 +363,7 @@
   const cartaoConvite = (ev) => `
     <section class="cartao">
       <h3>Convide a família</h3>
+      ${ev.souOrganizador ? `<button class="btn secundario btn-ajuda" type="button" data-ajuda>❓ Como funciona</button>` : ""}
       <p>Mande o link no grupo do WhatsApp. Cada pessoa entra pelo próprio celular.</p>
       <a class="btn grande whats" target="_blank" rel="noopener" href="${whats(textoConvite(ev))}">💬 Enviar no WhatsApp</a>
       <button class="btn secundario" data-acao="copiar" data-texto="${esc(linkEvento(ev.id))}">Copiar link</button>
@@ -660,6 +683,7 @@
       api.aoMudarLogin((u) => { usuario = u; render(); });
       window.addEventListener("hashchange", () => { if (!memoria()) render(); });
       document.addEventListener("click", (e) => {
+        if (e.target.closest("[data-ajuda]")) { e.preventDefault(); mostrarAjuda(); return; }
         const a = memoria() && e.target.closest('a[href^="#/"]');
         if (a) { e.preventDefault(); ir(a.getAttribute("href")); }
       });

@@ -115,6 +115,49 @@ ok(!viuResponsavel, "criança nunca tirou o responsável em 7 sorteios reais");
 // home de novo e excluir
 await org.goto(BASE + "#/"); await org.waitForTimeout(2000);
 ok(await org.locator(".grupo").count() === 1, "início ainda mostra o grupo após sorteio");
+// ===== ISOLAMENTO: segundo grupo do mesmo organizador =====
+await org.goto(BASE + "#/"); await org.waitForTimeout(1500);
+await org.getByRole("link", { name: /Criar outro amigo secreto/ }).click();
+await org.getByLabel(/Nome do amigo secreto/).fill("Amigo Secreto do Trabalho");
+await org.getByRole("button", { name: /Criar e convidar/ }).click();
+await org.waitForURL(/#\/e\//); await org.waitForTimeout(1500);
+const linkB = org.url();
+ok(linkB !== link, "[isolamento] segundo grupo tem link próprio");
+await org.getByLabel(/Lista de desejos/).fill("Caneca do trabalho");
+await org.getByRole("button", { name: "Salvar" }).click(); await org.waitForTimeout(1200);
+const colegas = [];
+for (const [email, nome] of [["c1@x.com", "Colega Ana"], ["c2@x.com", "Colega Beto"]]) {
+  const p = await pessoa(email, nome);
+  await p.goto(linkB); await p.reload(); await p.waitForTimeout(2000);
+  await p.getByLabel(/Seu nome/).fill(nome);
+  await p.getByRole("button", { name: /Entrar/ }).click(); await p.waitForTimeout(1500);
+  colegas.push(p);
+}
+await org.goto(linkB); await org.reload(); await org.waitForTimeout(2500);
+const listaB = await org.locator(".pessoas").last().innerText();
+ok(listaB.includes("Colega Ana") && !listaB.includes("Vó Maria") && !listaB.includes("Joãozinho"), "[isolamento] lista do grupo B só tem gente do B");
+ok(await org.locator(".persona").count() === 0, "[isolamento] criança do grupo A não aparece no B");
+await org.getByRole("button", { name: /Sortear agora/ }).click(); await org.locator("[data-resp=sim]").click(); await org.waitForTimeout(2000);
+for (const p of [org, ...colegas]) {
+  await p.reload(); await p.waitForTimeout(2000);
+  await p.getByRole("button", { name: /Toque para ver/ }).click(); await p.waitForTimeout(1500);
+  const n = (await p.locator(".nome-amigo").innerText().catch(() => "?")).trim();
+  ok(["Éber", "Colega Ana", "Colega Beto"].includes(n), `[isolamento] sorteio do B só com gente do B (tirou ${n})`);
+}
+await org.goto(link); await org.reload(); await org.waitForTimeout(2500);
+await org.locator(".persona-op", { hasText: "Eu (" }).click().catch(() => {}); await org.waitForTimeout(1200);
+ok((await org.getByLabel(/Lista de desejos/).inputValue()) === "Livro devocional", "[isolamento] desejos do grupo A intactos");
+ok(!(await org.locator(".pessoas").last().innerText().catch(() => "")).includes("Colega"), "[isolamento] lista do grupo A sem gente do B");
+const viaA = await colegas[0].evaluate(async (l) => { location.href = l; return true; }, link);
+await colegas[0].waitForTimeout(2500);
+{
+  const txt = await colegas[0].locator("#app").innerText().catch(() => "");
+  const vazou = ["Vó Maria", "Tio João", "Joãozinho", "Livro devocional", "Bola de futebol"].filter((x) => txt.includes(x));
+  ok(vazou.length === 0 && /já foi feito/.test(txt), "[isolamento] colega do B abrindo link do A não vê nada do A" + (vazou.length ? " — VAZOU: " + vazou.join(", ") : "") + " | tela: " + txt.replace(/\s+/g, " ").slice(0, 140));
+}
+await org.goto(BASE + "#/"); await org.waitForTimeout(2000);
+ok(await org.locator(".grupo").count() === 2, "[isolamento] início mostra os 2 grupos separados");
+
 for (const p of [org, ...conv]) ok(p.erros.length === 0, "sem erros no console: " + p.erros.slice(0, 2).join(" ; "));
 await b.close();
 console.log(falhas ? `FALHAS: ${falhas}` : "TUDO OK");

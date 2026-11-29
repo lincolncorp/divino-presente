@@ -51,6 +51,13 @@ firestore.rules    regras de segurança (quem pode ler o quê)
 servidor-blaze/    versão com sorteio no servidor (exige plano Blaze), para o futuro
 ```
 
+## Regra fundamental: grupos nunca se misturam
+
+Tudo de um grupo (participantes, nomes da lista, desejos, crianças, pares, correio, compras, e-mails) fica **dentro** do próprio grupo no banco, e as regras exigem que quem lê ou grava **participe daquele grupo**. Isso é verificado em toda publicação por:
+- **Testes de regras `[isolamento]`:** organizador de um grupo não sorteia, não lê nem grava em outro; responsável não age por criança de outro grupo; ninguém se vincula a nome de outro grupo.
+- **Teste funcional `isolamento.spec.js`:** dois grupos do mesmo organizador, com desejos, criança, pessoas e sorteio separados.
+- **Ponta a ponta real:** o mesmo organizador com dois grupos e pessoas diferentes. O sorteio do B só envolve o B, os desejos do A ficam intactos, e quem é do B não vê nada do A.
+
 ## Lista de nomes do organizador ("Sou eu")
 
 - **Cadastro pelo organizador:** ao criar o grupo, ou depois no cartão "Cadastrar nomes na lista", o organizador escreve os nomes, um por linha.

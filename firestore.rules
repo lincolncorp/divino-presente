@@ -26,7 +26,8 @@ service cloud.firestore {
     function pDoc(e, id) { return /databases/$(database)/documents/eventos/$(e)/participantes/$(id); }
     function parDoc(e, id) { return /databases/$(database)/documents/eventos/$(e)/pares/$(id); }
     function souResponsavelDe(e, id) { return exists(pDoc(e, id)) && get(pDoc(e, id)).data.get('responsavelUid', '') == request.auth.uid; }
-    function possoAgirComo(e, id) { return request.auth.uid == id || souResponsavelDe(e, id); }
+    // isolamento entre grupos: só quem participa DESTE grupo age por si ou por seus dependentes nele
+    function possoAgirComo(e, id) { return membro(e) && (request.auth.uid == id || souResponsavelDe(e, id)); }
     function meusDeps(e) { return get(pDoc(e, request.auth.uid)).data.get('dependentes', []); }
     function tirou(e, quem, alvo) { return exists(parDoc(e, quem)) && get(parDoc(e, quem)).data.recebe == alvo; }
     // eu, ou um dependente meu, tirou "alvo"

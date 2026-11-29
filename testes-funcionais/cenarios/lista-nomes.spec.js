@@ -84,3 +84,24 @@ test("quando todos se identificam, o sorteio libera", async ({ page }) => {
   await expect(page.locator(".aviso-pendente")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Sortear agora/ })).toBeEnabled();
 });
+
+test("botão 'Como funciona' explica os dois jeitos e as crianças", async ({ page }) => {
+  await abrirDemo(page);
+  await page.getByRole("button", { name: /Como funciona/ }).click(); // no grupo, para o organizador
+  const janela = page.locator(".janela");
+  await expect(janela).toContainText("Você cadastra os nomes");
+  await expect(janela).toContainText("Cada um se cadastra");
+  await expect(janela).toContainText("nunca tira o próprio responsável");
+  await expect(janela).toContainText("Nem você vê quem tirou quem");
+  await janela.getByRole("button", { name: "Entendi" }).click();
+  await expect(janela).toHaveCount(0);
+  await page.getByRole("link", { name: /Início/ }).click();
+  await page.getByRole("link", { name: /Criar (outro )?amigo secreto/ }).click();
+  await page.getByRole("button", { name: /Como funciona/ }).click(); // na criação
+  await expect(page.locator(".janela")).toContainText("Sou eu");
+  // participante comum não vê o botão no grupo
+  await page.locator(".janela").getByRole("button", { name: "Entendi" }).click();
+  await serPessoa(page, "tio");
+  await page.goto("/?demo#/e/demo1");
+  await expect(page.getByRole("button", { name: /Como funciona/ })).toHaveCount(0);
+});
