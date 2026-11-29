@@ -1,0 +1,7 @@
+chave/
+*.keystore
+*.aab
+*.apk
+.gradle/
+build/
+app/build/

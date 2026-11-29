@@ -895,7 +895,7 @@
   }
 
   // ---------- rodapé e demo ----------
-  const rodape = () => `<footer class="rodape"><button class="mini" data-sair>Sair</button><p>Feito com 💛 para abençoar famílias</p><p class="versao">versão ${VERSAO}</p></footer>`;
+  const rodape = () => `<footer class="rodape"><button class="mini" data-sair>Sair</button><p>Feito com 💛 para abençoar famílias · <a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></p><p class="versao">versão ${VERSAO}</p></footer>`;
   function ligarRodape() {
     const s = $("[data-sair]");
     if (s) s.addEventListener("click", async (e) => { e.stopPropagation(); await api.sair(); ir("#/"); });

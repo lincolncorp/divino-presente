@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "br.com.lincolncorp.divinopresente",
+      "sha256_cert_fingerprints": [
+        "05:8D:F5:9F:C2:E7:3C:BF:10:6E:EE:A8:2D:E4:15:C7:22:2E:E5:99:15:38:24:16:52:44:42:67:FB:A1:5C:AF"
+      ]
+    }
+  }
+]
