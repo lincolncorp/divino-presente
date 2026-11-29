@@ -20,6 +20,7 @@ const textoToast = (pg) => pg.locator(".toast").allInnerTexts().then((x) => x.jo
 
 const org = await pessoa("lincolncorp@gmail.com", "Éber Lincoln");
 await org.getByRole("link", { name: /Criar amigo secreto/ }).click();
+await org.getByLabel(/Quem vai participar/).fill("Vó Maria");
 await org.getByRole("button", { name: /Criar e convidar/ }).click();
 await org.waitForURL(/#\/e\//);
 const link = org.url();
@@ -61,20 +62,35 @@ ok((await org.getByLabel(/Lista de desejos/).inputValue()) === "Livro devocional
 
 // convidados
 const conv = [];
-for (const [email, nome] of [["vo@x.com", "Vó Maria"], ["tio@x.com", "Tio João"]]) {
-  const p = await pessoa(email, nome);
-  await p.goto(link); await p.waitForTimeout(2000);
-  await p.getByRole("heading", { name: /Participar/ }).waitFor({ timeout: 8000 }).catch(() => {});
-  const ver = await p.getByRole("heading", { name: /Participar/ }).isVisible();
-  ok(ver, `${nome} vê convite (toast: ${await textoToast(p)})`);
-  if (ver) { await p.getByRole("button", { name: /Entrar no amigo secreto/ }).click(); await p.waitForTimeout(1500); }
-  ok(await p.getByRole("heading", { name: /O que você gostaria/ }).isVisible(), `${nome} entrou`);
+// Vó acha o nome na lista; Tio não está na lista e entra informando o nome
+{
+  const p = await pessoa("vo@x.com", "Maria da Silva");
+  await p.goto(link); await p.reload();
+  await p.getByRole("heading", { name: /Ache seu nome/ }).waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await p.getByRole("button", { name: /Sou eu: Vó Maria/ }).isVisible(), "Vó vê 'Sou eu: Vó Maria'");
+  ok(await p.locator('input[type="password"]').count() === 0, "nenhum campo de senha");
+  await p.getByRole("button", { name: /Sou eu: Vó Maria/ }).click(); await p.locator("[data-resp=sim]").click(); await p.waitForTimeout(2000);
+  ok(await p.getByRole("heading", { name: /O que você gostaria/ }).isVisible(), "Vó se vinculou ao próprio nome (" + (await textoToast(p)) + ")");
+  conv.push(p);
+}
+{
+  const p = await pessoa("tio@x.com", "João Pereira");
+  await p.goto(link); await p.reload();
+  await p.getByRole("heading", { name: /Participar|Não achou/ }).waitFor({ timeout: 8000 }).catch(() => {});
+  const ver = await p.getByRole("button", { name: /Entrar no amigo secreto|Entrar com este nome/ }).isVisible();
+  ok(ver, "Tio João vê como entrar (lista vazia → formulário)");
+  await p.getByLabel(/Seu nome/).fill("Tio João");
+  await p.getByRole("button", { name: /Entrar no amigo secreto|Entrar com este nome/ }).click(); await p.waitForTimeout(1500);
+  ok(await p.getByRole("heading", { name: /O que você gostaria/ }).isVisible(), "Tio João entrou");
   conv.push(p);
 }
 ok((await conv[0].locator(".pessoas").last().innerText()).includes("Joãozinho (responsável: Éber"), "lista mostra 'Joãozinho (responsável: Éber…)'");
 
 // sorteio
 await org.goto(link); await org.reload(); await org.waitForTimeout(2500);
+const listaOrg = await org.locator(".pessoas").last().innerText();
+ok(listaOrg.includes("vo@x.com") && listaOrg.includes("tio@x.com"), "organizador vê o e-mail de quem entrou");
+ok(!(await conv[1].locator(".pessoas").last().innerText()).includes("@"), "participante comum não vê e-mails");
 await org.getByRole("button", { name: /Sortear agora/ }).click(); await org.locator("[data-resp=sim]").click(); await org.waitForTimeout(2000);
 ok(/Sorteio feito/.test(await textoToast(org)), "sorteio: " + (await textoToast(org)));
 for (const p of [org, ...conv]) {

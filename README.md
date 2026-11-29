@@ -51,6 +51,14 @@ firestore.rules    regras de segurança (quem pode ler o quê)
 servidor-blaze/    versão com sorteio no servidor (exige plano Blaze), para o futuro
 ```
 
+## Lista de nomes do organizador ("Sou eu")
+
+- **Cadastro pelo organizador:** ao criar o grupo, ou depois no cartão "Cadastrar nomes na lista", o organizador escreve os nomes, um por linha.
+- **Quem abre o link:** entra com o Google, vê **"Ache seu nome na lista"** e toca em **"Sou eu: Tio João"**. Se não achar o nome, entra informando como a família o chama.
+- **Acompanhamento:** o organizador vê quem ainda não se identificou e o e-mail de quem já entrou. O e-mail é visível só para ele.
+- **Correções:** o organizador pode **remover** alguém da lista, o que também desfaz quem tocou no nome errado.
+- **Sorteio:** só libera quando todos os nomes cadastrados tiverem se identificado (ou forem removidos).
+
 ## Crianças e pessoas sem celular (responsável)
 
 - **Como adicionar:** qualquer participante pode adicionar até 4 pessoas no cartão "Crianças e quem não tem celular". Elas ficam **vinculadas a ele (o responsável)**.

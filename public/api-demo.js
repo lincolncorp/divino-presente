@@ -86,13 +86,16 @@
         status: "aberto", compraram: 0, pares: {}, conversas: {},
         participantes: [{ id: "p" + rid(), uid: u, nome: d.meuNome, desejos: "", oracao: "", comprou: false, uidsAnteriores: [], acessoReiniciado: false }],
       };
+      [...new Set((d.nomes || []).map((n) => String(n).trim().slice(0, 40)).filter((n) => n && n.toLowerCase() !== String(d.meuNome).toLowerCase()))]
+        .forEach((n) => ler().eventos[id].participantes.push({ id: "vaga_" + rid(), uid: null, vaga: true, nome: n, desejos: "", oracao: "", comprou: false, uidsAnteriores: [], acessoReiniciado: false }));
       (ler().usuarios[u] = ler().usuarios[u] || []).push(id);
       return { eventId: id };
     },
     verEvento(u, d) {
       const e = ev(d.eventId), me = eu(e, u);
       const base = { id: d.eventId, nome: e.nome, valor: e.valor, dataRevelacao: e.dataRevelacao, status: e.status, total: e.participantes.length };
-      if (!me) return { ...base, souParticipante: false, acessoRemovido: e.participantes.some((p) => p.uidsAnteriores.includes(u)) };
+      if (!me) return { ...base, souParticipante: false, acessoRemovido: e.participantes.some((p) => (p.uidsAnteriores || []).includes(u)),
+        vagas: e.status === "aberto" ? e.participantes.filter((p) => p.vaga).map((p) => ({ id: p.id, nome: p.nome })) : [] };
       const org = e.organizadorUid === u;
       const dados = (p) => ({ id: p.id, nome: p.nome, dependente: p !== me, desejos: p.desejos || "", oracao: p.oracao || "", faixa: p.faixa || "", roupa: p.roupa || "", calcado: p.calcado || "", tamanhos: p.tamanhos || "", evitar: p.evitar || "", comprou: !!p.comprou, acessoReiniciado: p === me ? me.acessoReiniciado : false });
       const pessoas = [me, ...e.participantes.filter((p) => p.responsavel === me.id)].map(dados);
@@ -100,9 +103,36 @@
       return {
         ...base, souParticipante: true, souOrganizador: org,
         compraram: org ? e.compraram : undefined,
-        participantes: e.participantes.map((p) => ({ id: p.id, nome: p.nome, aguardandoAcesso: org && !p.responsavel ? !p.uid : undefined, responsavel: p.responsavel ? nomePid(p.responsavel) : "", meuDependente: p.responsavel === me.id })),
-        eu: pessoas[0], pessoas,
+        participantes: e.participantes.map((p) => ({ id: p.id, nome: p.nome, aguardandoAcesso: org && !p.responsavel && !p.vaga ? !p.uid : undefined, vaga: !!p.vaga, email: org && p.uid ? "demo+" + p.uid + "@exemplo.com" : undefined, responsavel: p.responsavel ? nomePid(p.responsavel) : "", meuDependente: p.responsavel === me.id })),
+        eu: pessoas[0], pessoas, pendentes: e.participantes.filter((p) => p.vaga).map((p) => p.nome),
       };
+    },
+    vincular(u, d) {
+      const e = ev(d.eventId);
+      if (e.status !== "aberto") erro("O sorteio já foi feito; não dá mais para entrar.");
+      if (eu(e, u)) return { nome: eu(e, u).nome };
+      const v = e.participantes.find((p) => p.id === d.vagaId && p.vaga);
+      if (!v) erro("Esse nome já foi escolhido por outra pessoa. Se for você, fale com o organizador.");
+      v.vaga = false; v.uid = u;
+      (ler().usuarios[u] = ler().usuarios[u] || []).push(d.eventId);
+      return { nome: v.nome };
+    },
+    adicionarNomes(u, d) {
+      const e = ev(d.eventId);
+      if (e.organizadorUid !== u) erro("Só o organizador pode cadastrar nomes.");
+      if (e.status !== "aberto") erro("Depois do sorteio não dá mais para adicionar pessoas.");
+      const nomes = [...new Set((d.nomes || []).map((n) => String(n).trim().slice(0, 40)).filter(Boolean))];
+      if (!nomes.length) erro("Escreva pelo menos um nome.");
+      nomes.forEach((n) => e.participantes.push({ id: "vaga_" + rid(), uid: null, vaga: true, nome: n, desejos: "", oracao: "", comprou: false, uidsAnteriores: [], acessoReiniciado: false }));
+      return { total: nomes.length };
+    },
+    removerParticipante(u, d) {
+      const e = ev(d.eventId), me = exigirEu(e, u);
+      if (e.organizadorUid !== u) erro("Só o organizador pode remover pessoas.");
+      if (e.status !== "aberto") erro("Depois do sorteio não dá mais para remover. Se precisar, refaça o sorteio depois de ajustar.");
+      if (d.id === me.id) erro("O organizador não pode se remover; se quiser, exclua o grupo.");
+      e.participantes = e.participantes.filter((p) => p.id !== d.id);
+      return { ok: true };
     },
     adicionarDependente(u, d) {
       const e = ev(d.eventId), me = exigirEu(e, u);
@@ -145,6 +175,8 @@
       if (e.organizadorUid !== u) erro("Só o organizador pode sortear.");
       if (!d.refazer && e.status !== "aberto") erro("O sorteio já foi feito.");
       if (d.refazer) { e.pares = {}; e.conversas = {}; e.participantes.forEach((p) => { p.comprou = false; }); e.compraram = 0; }
+      const pend = e.participantes.filter((p) => p.vaga).map((p) => p.nome);
+      if (pend.length) erro(`Ainda falta se identificar: ${pend.join(", ")}. Peça para tocarem no próprio nome pelo link, ou remova da lista.`);
       const ids = e.participantes.map((p) => p.id);
       if (ids.length < 3) erro("São necessários pelo menos 3 participantes.");
       // um dependente nunca tira o próprio responsável
@@ -236,8 +268,9 @@
   };
   for (const [nome, f] of Object.entries(acoes)) {
     api[nome] = async (d = {}) => {
+      const u = uid(); // quem tocou, no momento do toque
       await espera();
-      const u = uid(); if (!u) erro("Entre com sua conta Google.");
+      if (!u) erro("Entre com sua conta Google.");
       const r = JSON.parse(JSON.stringify(f(u, d)));
       gravar();
       return r;

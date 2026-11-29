@@ -148,5 +148,37 @@ await t("y lê conversa do dependente", assertFails(cv("y", "dep_crianca1").get(
 await t("r marca compra do dependente", assertSucceeds(e3("r").collection("compras").doc("dep_crianca1").set({ comprou: true })));
 await t("x marca compra do dependente", assertFails(e3("x").collection("compras").doc("dep_crianca1").set({ comprou: true })));
 await t("r remove dependente depois do sorteio", assertFails(p3("r", "dep_crianca1").delete()));
+// ===== lista pré-cadastrada (vagas) =====
+{ const d = db("o4"); const b = d.batch(); const e4 = d.collection("eventos").doc("ev4");
+  b.set(e4, { nome: "G4", valor: "", dataRevelacao: "2026-12-24", organizadorUid: "o4", status: "aberto", rodada: 0 });
+  b.set(e4.collection("participantes").doc("o4"), { nome: "Org", entrouEm: 1 }); await b.commit(); }
+const e4 = (u) => db(u).collection("eventos").doc("ev4");
+const p4 = (u, id) => e4(u).collection("participantes").doc(id);
+await t("organizador pré-cadastra Tio João", assertSucceeds(p4("o4", "vaga_tiojoao1").set({ nome: "Tio João", entrouEm: 2, vaga: true })));
+await t("organizador pré-cadastra Vó", assertSucceeds(p4("o4", "vaga_vomaria1").set({ nome: "Vó Maria", entrouEm: 2, vaga: true })));
+await t("não-organizador cria vaga", assertFails(p4("zz", "vaga_falsa001").set({ nome: "x", entrouEm: 2, vaga: true })));
+await t("quem tem o link lista as vagas", assertSucceeds(e4("tio").collection("participantes").where("vaga", "==", true).get()));
+await t("quem tem o link não lista todos", assertFails(e4("tio").collection("participantes").get()));
+await t("quem tem o link lê ficha de membro", assertFails(p4("tio", "o4").get()));
+async function vincular(u, vaga, nome) {
+  const d = db(u); const b = d.batch(); const ev = d.collection("eventos").doc("ev4");
+  b.set(ev.collection("participantes").doc(u), { nome, entrouEm: 3, deVaga: vaga });
+  b.delete(ev.collection("participantes").doc(vaga)); return b.commit();
+}
+await t("vincular sem apagar a vaga", assertFails(p4("tio", "tio").set({ nome: "Tio João", entrouEm: 3, deVaga: "vaga_tiojoao1" })));
+await t("apagar vaga sem se vincular", assertFails(p4("tio", "vaga_tiojoao1").delete()));
+await t("tio se vincula ao próprio nome", assertSucceeds(vincular("tio", "vaga_tiojoao1", "Tio João")));
+await t("outro tenta a mesma vaga (já usada)", assertFails(vincular("intruso", "vaga_tiojoao1", "Tio João")));
+await t("tio vira membro e lista todos", assertSucceeds(e4("tio").collection("participantes").get()));
+await t("vincular a algo que não é vaga", assertFails(vincular("ana", "o4", "Org")));
+const ctt = (u, id) => e4(u).collection("contatos").doc(id);
+const dbm4 = (u, email) => env.authenticatedContext(u, { email }).firestore().collection("eventos").doc("ev4").collection("contatos");
+await t("tio grava o próprio e-mail", assertSucceeds(dbm4("tio", "tio@x.com").doc("tio").set({ email: "tio@x.com", nome: "Tio João" })));
+await t("e-mail falso nos contatos", assertFails(dbm4("tio", "tio@x.com").doc("tio").set({ email: "outro@x.com", nome: "Tio João" })));
+await t("organizador lê e-mail do tio", assertSucceeds(ctt("o4", "tio").get()));
+await t("outro participante lê e-mail do tio", assertFails(ctt("ana", "tio").get()));
+await t("organizador remove a vaga não usada", assertSucceeds(p4("o4", "vaga_vomaria1").delete()));
+await t("organizador desfaz vínculo errado (remove tio)", assertSucceeds(p4("o4", "tio").delete()));
+await t("participante remove outro", assertFails(p4("ana", "o4").delete()));
 console.log(`OK: ${ok}  FALHAS: ${falhas.length}`); falhas.forEach((f) => console.log(" ✗ " + f));
 await env.cleanup(); process.exit(falhas.length ? 1 : 0);

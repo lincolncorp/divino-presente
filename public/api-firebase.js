@@ -9,7 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   initializeFirestore, doc, getDoc, getDocFromServer, getDocs, setDoc, collection, writeBatch,
-  serverTimestamp, query, orderBy, arrayUnion, arrayRemove, deleteDoc, updateDoc,
+  serverTimestamp, query, orderBy, where, arrayUnion, arrayRemove, deleteDoc, updateDoc,
   connectFirestoreEmulator,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -36,6 +36,8 @@ function sortear(ids, proibido = () => false) {
   throw new Error("Não foi possível sortear com essas pessoas (crianças demais para o mesmo responsável). Adicione mais participantes.");
 }
 
+const novoId = (prefixo) => prefixo + Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 56]).join("");
+const limparNomes = (lista) => [...new Set((lista || []).map((n) => String(n || "").trim().slice(0, 40)).filter(Boolean))].slice(0, 80);
 const corta = (v, n) => String(v ?? "").trim().slice(0, n);
 
 export function criarApi(config) {
@@ -85,6 +87,20 @@ export function criarApi(config) {
     return "arquivado";
   }
 
+  // e-mail de quem entrou: só ele e o organizador leem
+  const gravarContato = (eventId) => setDoc(sub(eventId, "contatos", uid()), {
+    email: auth.currentUser.email || "", nome: corta(auth.currentUser.displayName, 60),
+  }).catch(() => {});
+
+  // nomes pré-cadastrados pelo organizador (cada um vira uma "vaga" até a pessoa se vincular)
+  async function criarVagas(eventId, nomes) {
+    for (let i = 0; i < nomes.length; i += 400) {
+      const b = writeBatch(db);
+      nomes.slice(i, i + 400).forEach((n, k) => b.set(sub(eventId, "participantes", novoId("vaga_")), { nome: n, entrouEm: Date.now() + i + k, vaga: true }));
+      await b.commit();
+    }
+  }
+
   const proteger = (f) => async (d = {}) => {
     try { return await f(d); }
     catch (e) {
@@ -127,6 +143,9 @@ export function criarApi(config) {
       b.set(ref, { nome, valor: corta(d.valor, 30), dataRevelacao, organizadorUid: uid(), status: "aberto", rodada: 0, criadoEm: serverTimestamp() });
       b.set(sub(ref.id, "participantes", uid()), { nome: meuNome, entrouEm: serverTimestamp() });
       await b.commit();
+      await gravarContato(ref.id);
+      const nomes = limparNomes(d.nomes).filter((n) => n.toLowerCase() !== meuNome.toLowerCase());
+      if (nomes.length) await criarVagas(ref.id, nomes);
       await registrar(ref.id, nome);
       return { eventId: ref.id };
     }),
@@ -135,7 +154,14 @@ export function criarApi(config) {
       const e = await carregar(eventId);
       const base = { id: eventId, nome: e.nome, valor: e.valor, dataRevelacao: e.dataRevelacao, status: e.status };
       const eu = await getDoc(sub(eventId, "participantes", uid()));
-      if (!eu.exists()) return { ...base, souParticipante: false, acessoRemovido: false };
+      if (!eu.exists()) {
+        let vagas = [];
+        if (e.status === "aberto") {
+          const q = await getDocs(query(collection(db, "eventos", eventId, "participantes"), where("vaga", "==", true))).catch(() => null);
+          vagas = q ? q.docs.map((v) => ({ id: v.id, nome: v.data().nome, em: v.data().entrouEm })).sort((a, b) => (a.em || 0) - (b.em || 0)) : [];
+        }
+        return { ...base, souParticipante: false, acessoRemovido: false, vagas };
+      }
 
       const lista = await getDocs(query(collection(db, "eventos", eventId, "participantes"), orderBy("entrouEm")));
       const ids = lista.docs.map((p) => p.id);
@@ -156,6 +182,11 @@ export function criarApi(config) {
         };
       };
       const pessoas = await Promise.all([uid(), ...depsIds].map(pessoa));
+      let emails = {};
+      if (souOrganizador) {
+        const cs = await getDocs(collection(db, "eventos", eventId, "contatos")).catch(() => null);
+        if (cs) emails = Object.fromEntries(cs.docs.map((c) => [c.id, c.data().email]));
+      }
       let compraram;
       if (souOrganizador && base.status === "sorteado") {
         const cs = await getDocs(collection(db, "eventos", eventId, "compras"));
@@ -167,7 +198,9 @@ export function criarApi(config) {
           id: p.id, nome: p.data().nome,
           responsavel: p.data().responsavelUid ? nomes[p.data().responsavelUid] || "?" : "",
           meuDependente: p.data().responsavelUid === uid(),
+          vaga: !!p.data().vaga, email: souOrganizador ? emails[p.id] || "" : undefined,
         })),
+        pendentes: lista.docs.filter((p) => p.data().vaga).map((p) => p.data().nome),
         eu: pessoas[0], pessoas,
       };
     }),
@@ -207,8 +240,42 @@ export function criarApi(config) {
       if (e.status !== "aberto") throw new Error("O sorteio já foi feito; não dá mais para entrar.");
       const n = corta(nome, 40); if (!n) throw new Error("Preencha o seu nome.");
       await setDoc(sub(eventId, "participantes", uid()), { nome: n, entrouEm: serverTimestamp() });
+      await gravarContato(eventId);
       await registrar(eventId, e.nome);
       return { participanteId: uid() };
+    }),
+
+    // "Sou eu": a pessoa acha o próprio nome na lista do organizador e se vincula
+    vincular: proteger(async ({ eventId, vagaId }) => {
+      const e = await carregar(eventId);
+      if (e.status !== "aberto") throw new Error("O sorteio já foi feito; não dá mais para entrar.");
+      const v = await getDoc(sub(eventId, "participantes", vagaId));
+      if (!v.exists() || !v.data().vaga) throw new Error("Esse nome já foi escolhido por outra pessoa. Se for você, fale com o organizador.");
+      const b = writeBatch(db);
+      b.set(sub(eventId, "participantes", uid()), { nome: v.data().nome, entrouEm: v.data().entrouEm || serverTimestamp(), deVaga: vagaId });
+      b.delete(sub(eventId, "participantes", vagaId));
+      await b.commit();
+      await gravarContato(eventId);
+      await registrar(eventId, e.nome);
+      return { nome: v.data().nome };
+    }),
+
+    adicionarNomes: proteger(async ({ eventId, nomes }) => {
+      const e = await carregar(eventId);
+      if (e.organizadorUid !== uid()) throw new Error("Só o organizador pode cadastrar nomes.");
+      if (e.status !== "aberto") throw new Error("Depois do sorteio não dá mais para adicionar pessoas.");
+      const lista = limparNomes(nomes); if (!lista.length) throw new Error("Escreva pelo menos um nome.");
+      await criarVagas(eventId, lista);
+      return { total: lista.length };
+    }),
+
+    removerParticipante: proteger(async ({ eventId, id }) => {
+      const e = await carregar(eventId);
+      if (e.organizadorUid !== uid()) throw new Error("Só o organizador pode remover pessoas.");
+      if (e.status !== "aberto") throw new Error("Depois do sorteio não dá mais para remover. Se precisar, refaça o sorteio depois de ajustar.");
+      if (id === uid()) throw new Error("O organizador não pode se remover; se quiser, exclua o grupo.");
+      await deleteDoc(sub(eventId, "participantes", id));
+      return { ok: true };
     }),
 
     salvarPerfil: proteger(async (d) => {
@@ -234,6 +301,8 @@ export function criarApi(config) {
       const lista = await getDocs(collection(db, "eventos", eventId, "participantes"));
       const ids = lista.docs.map((p) => p.id);
       const responsavelDe = Object.fromEntries(lista.docs.map((p) => [p.id, p.data().responsavelUid || ""]));
+      const pendentes = lista.docs.filter((p) => p.data().vaga).map((p) => p.data().nome);
+      if (pendentes.length) throw new Error(`Ainda falta se identificar: ${pendentes.join(", ")}. Peça para tocarem no próprio nome pelo link, ou remova da lista.`);
       if (ids.length < 3) throw new Error("São necessárias pelo menos 3 pessoas.");
       if (ids.length > 200) throw new Error("Grupo grande demais.");
       let pares = sortear(ids, (quem, recebe) => responsavelDe[quem] === recebe);

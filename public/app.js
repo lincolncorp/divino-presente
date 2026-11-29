@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202611291135";
+  const VERSAO = "202611291216";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -209,11 +209,15 @@
         <label>Seu nome (como a família te chama)<input name="meuNome" required maxlength="40" value="${esc((usuario.nome || "").split(" ")[0])}"></label>
         <label>Data da revelação<input name="dataRevelacao" type="date" required value="${ano}-12-24"></label>
         <label>Valor sugerido<input name="valor" maxlength="30" placeholder="ex.: até R$ 80"></label>
+        <label>Quem vai participar? <small>(opcional — um nome por linha)</small>
+          <textarea name="nomes" rows="5" placeholder="Vó Maria&#10;Tio João&#10;Ana"></textarea></label>
+        <p class="pequeno">Cada pessoa abre o link, acha o próprio nome e toca em <b>"Sou eu"</b>. Quem não estiver na lista pode entrar informando o nome.</p>
         <button class="btn grande" type="submit">Criar e convidar</button>
       </form>`;
     $("#f").onsubmit = async (e) => {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(e.target));
+      d.nomes = String(d.nomes || "").split(/\n|,|;/).map((n) => n.trim()).filter(Boolean);
       const r = await tentar(() => api.criarEvento(d), e.target.querySelector("button"));
       if (r) ir(`#/e/${r.eventId}`);
     };
@@ -241,6 +245,18 @@
       if (ev.status === "cancelado") corpo = `<section class="cartao alerta"><h3>Este amigo secreto foi excluído</h3><p>O organizador excluiu este grupo. Se foi engano, peça um link novo.</p><a class="btn" href="#/">Ir para o início</a></section>`;
       else if (ev.acessoRemovido) corpo = `<section class="cartao alerta"><h3>Seu acesso foi reiniciado</h3><p>O organizador gerou um novo acesso para você. Peça a ele o link novo no privado.</p></section>`;
       else if (ev.status !== "aberto") corpo = `<section class="cartao"><p>O sorteio deste grupo já foi feito, então não dá mais para entrar.</p></section>`;
+      else if ((ev.vagas || []).length) corpo = `
+        <section class="cartao destaque">
+          <h3>Ache seu nome na lista 👇</h3>
+          <p class="pequeno">O organizador já cadastrou os participantes. Toque no seu nome.</p>
+          <div class="vagas">${ev.vagas.map((v) => `<button class="btn secundario vaga-btn" data-acao="souEu" data-id="${esc(v.id)}" data-nome="${esc(v.nome)}">Sou eu: <b>${esc(v.nome)}</b></button>`).join("")}</div>
+        </section>
+        <form class="cartao" id="fEntrar">
+          <h3>Não achou seu nome?</h3>
+          <p class="pequeno">Sem problema: informe como a família te chama e entre assim mesmo.</p>
+          <label>Seu nome<input name="nome" required maxlength="40" value="${esc((usuario.nome || "").split(" ")[0])}"></label>
+          <button class="btn" type="submit">Entrar com este nome</button>
+        </form>`;
       else corpo = `
         <form class="cartao" id="fEntrar">
           <h3>Participar 🎉</h3>
@@ -248,6 +264,12 @@
           <button class="btn grande" type="submit">Entrar no amigo secreto</button>
         </form>`;
       app().innerHTML = cabecalho + corpo + rodape();
+      app().onclick = async (ev2) => {
+        const b = ev2.target.closest("[data-acao=souEu]"); if (!b) return;
+        if (!(await confirmar(`Você é <b>${esc(b.dataset.nome)}</b>?`, "Sim, sou eu"))) return;
+        const r = await tentar(() => api.vincular({ eventId: id, vagaId: b.dataset.id }), b);
+        if (r) { aviso(`Bem-vindo(a), ${r.nome}! Agora conte o que gostaria de ganhar.`); render(); }
+      };
       const f = $("#fEntrar");
       if (f) f.onsubmit = async (e) => {
         e.preventDefault();
@@ -271,10 +293,19 @@
 
     if (ev.status === "aberto") {
       partes.push(cartaoConvite(ev), cartaoPerfil(ev), cartaoDependentes(ev), cartaoParticipantes(ev));
+      if (ev.souOrganizador && api.adicionarNomes) partes.push(`
+        <form class="cartao" id="fNomes">
+          <h3>➕ Cadastrar nomes na lista</h3>
+          <p class="pequeno">Cada pessoa vai achar o próprio nome pelo link e tocar em "Sou eu". Um nome por linha.</p>
+          <textarea name="nomes" rows="3" placeholder="Vó Maria&#10;Tio João"></textarea>
+          <button class="btn secundario" type="submit">Adicionar à lista</button>
+        </form>`);
+      const pend = ev.pendentes || [];
       partes.push(ev.souOrganizador
         ? `<section class="cartao destaque"><h3>Pronto para sortear?</h3>
             <p>Espere todos entrarem. Depois do sorteio ninguém mais entra.</p>
-            <button class="btn grande" data-acao="sortear" ${ev.total < 3 ? "disabled" : ""}>🎲 Sortear agora</button>
+            ${pend.length ? `<p class="aviso-pendente">⏳ Ainda falta se identificar: <b>${pend.map(esc).join(", ")}</b>. Peça para abrirem o link e tocarem no próprio nome, ou remova da lista.</p>` : ""}
+            <button class="btn grande" data-acao="sortear" ${ev.total < 3 || pend.length ? "disabled" : ""}>🎲 Sortear agora</button>
             ${ev.total < 3 ? `<p class="pequeno">São necessárias pelo menos 3 pessoas.</p>` : ""}</section>`
         : `<section class="cartao"><p class="suave">⏳ Aguardando o organizador fazer o sorteio. Volte por este mesmo link depois.</p></section>`);
     } else if (ev.status === "sorteado") {
@@ -379,8 +410,9 @@
       <h3>Quem já entrou (${ev.participantes.length})</h3>
       ${ev.souOrganizador && ev.status === "sorteado" ? `<p class="progresso">🛍️ ${ev.compraram || 0} de ${ev.total} já compraram o presente</p>` : ""}
       <ul class="pessoas">${ev.participantes.map((p) => `
-        <li><span>${esc(p.nome)}${p.id === ev.eu.id ? " <em>(você)</em>" : ""}${p.responsavel ? ` <em class="resp">(responsável: ${esc(p.responsavel)})</em>` : ""}${p.aguardandoAcesso ? ` <em class="aguardando">aguardando novo acesso</em>` : ""}</span>
-        ${ev.souOrganizador && api.reenviarAcesso && p.id !== ev.eu.id && !p.responsavel ? `<button class="mini" data-acao="reenviar" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Reenviar acesso</button>` : ""}</li>`).join("")}
+        <li class="${p.vaga ? "pendente" : ""}"><span>${esc(p.nome)}${p.id === ev.eu.id ? " <em>(você)</em>" : ""}${p.responsavel ? ` <em class="resp">(responsável: ${esc(p.responsavel)})</em>` : ""}${p.vaga ? ` <em class="aguardando">⏳ ainda não se identificou</em>` : ""}${p.email ? `<small class="email">${esc(p.email)}</small>` : ""}${p.aguardandoAcesso ? ` <em class="aguardando">aguardando novo acesso</em>` : ""}</span>
+        ${ev.souOrganizador && ev.status === "aberto" && p.id !== ev.eu.id && api.removerParticipante ? `<button class="mini perigo" data-acao="removerPessoa" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Remover</button>` : ""}
+        ${ev.souOrganizador && api.reenviarAcesso && p.id !== ev.eu.id && !p.responsavel && !p.vaga ? `<button class="mini" data-acao="reenviar" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Reenviar acesso</button>` : ""}</li>`).join("")}
       </ul>
       ${ev.souOrganizador && api.reenviarAcesso ? `<p class="pequeno">Use "Reenviar acesso" só se a pessoa perdeu o acesso. O acesso antigo dela para de funcionar e ela é avisada.</p>` : ""}
     </section>`;
@@ -524,6 +556,10 @@
         const r = await tentar(() => api.sortear({ eventId: ev.id, refazer: true }), b);
         if (r) { estado.revelado = {}; aviso("Sorteio refeito! 🎉 Avise o grupo."); render(); }
       }
+      if (a === "removerPessoa") {
+        if (!(await confirmar(`Remover <b>${esc(b.dataset.nome)}</b> da lista?<br><br>Use também para desfazer quando alguém tocou no nome errado.`, "Remover"))) return;
+        if (await tentar(() => api.removerParticipante({ eventId: ev.id, id: b.dataset.id }), b)) { aviso("Removido da lista."); render(); }
+      }
       if (a === "persona") { estado.como[ev.id] = b.dataset.id; estado.abaCorreio = "amigo"; return render(); }
       if (a === "remDep") {
         if (!(await confirmar(`Remover <b>${esc(b.dataset.nome)}</b> do amigo secreto?`, "Remover"))) return;
@@ -570,6 +606,13 @@
         const bt = fp.querySelector("button"); bt.textContent = "✓ Salvo"; bt.classList.add("salvo");
         setTimeout(() => { bt.textContent = "Salvar"; bt.classList.remove("salvo"); }, 2500);
       }
+    };
+    const fn = $("#fNomes");
+    if (fn) fn.onsubmit = async (e) => {
+      e.preventDefault();
+      const nomes = fn.querySelector("textarea").value.split(/\n|,|;/).map((n) => n.trim()).filter(Boolean);
+      const r = await tentar(() => api.adicionarNomes({ eventId: ev.id, nomes }), fn.querySelector("button"));
+      if (r) { aviso(`${r.total} nome(s) adicionados. Mande o link no grupo!`); render(); }
     };
     const fd = $("#fDep");
     if (fd) fd.onsubmit = async (e) => {

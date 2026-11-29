@@ -6,7 +6,9 @@ rules_version = '2';
 //  - o correio secreto só é lido pelos dois lados, sem revelar quem tirou;
 //  - o organizador vê só quem já comprou (não quem tirou quem);
 //  - crianças/pessoas sem celular ("dependentes", id dep_...) ficam vinculadas a um responsável,
-//    que age por elas (desejos, ver quem tiraram, correio, já comprei). Máximo 4 por responsável.
+//    que age por elas (desejos, ver quem tiraram, correio, já comprei). Máximo 4 por responsável;
+//  - o organizador pode pré-cadastrar nomes ("vagas", id vaga_...): quem abre o link acha o próprio
+//    nome e se vincula (a vaga vira a ficha da pessoa); e-mails ficam em "contatos", visíveis só ao organizador.
 service cloud.firestore {
   match /databases/{database}/documents {
     function logado() { return request.auth != null; }
@@ -73,14 +75,24 @@ service cloud.firestore {
               && request.resource.data.rodada == resource.data.rodada));
 
       match /participantes/{uid} {
-        // a própria ficha pode ser consultada mesmo antes de entrar (para saber se já participa)
-        allow get: if logado() && (request.auth.uid == uid || membro(e));
-        allow list: if logado() && membro(e);
-        // entrar no grupo (a própria ficha)
+        function ehVaga() { return resource.data.get('vaga', false) == true; }
+        // a própria ficha pode ser consultada mesmo antes de entrar; vagas (nomes pré-cadastrados) são visíveis a quem tem o link
+        allow get: if logado() && (request.auth.uid == uid || membro(e) || ehVaga());
+        allow list: if logado() && (membro(e) || ehVaga());
+        // entrar no grupo (a própria ficha), opcionalmente vinculando-se a uma vaga
         allow create: if logado() && request.auth.uid == uid
           && evDepois(e).status == 'aberto'
-          && request.resource.data.keys().hasOnly(['nome', 'entrouEm'])
-          && txt(request.resource.data.nome, 40);
+          && request.resource.data.keys().hasOnly(['nome', 'entrouEm', 'deVaga'])
+          && txt(request.resource.data.nome, 40)
+          && (!('deVaga' in request.resource.data)
+              || (exists(pDoc(e, request.resource.data.deVaga))
+                  && get(pDoc(e, request.resource.data.deVaga)).data.get('vaga', false) == true
+                  && !existsAfter(pDoc(e, request.resource.data.deVaga))));
+        // organizador pré-cadastra nomes
+        allow create: if logado() && uid.matches('vaga_[A-Za-z0-9]{6,30}') && organizador(e)
+          && ev(e).status == 'aberto'
+          && request.resource.data.keys().hasOnly(['nome', 'entrouEm', 'vaga'])
+          && request.resource.data.vaga == true && txt(request.resource.data.nome, 40);
         // adicionar dependente: só quem participa, para si como responsável, no mesmo lote que atualiza sua lista
         allow create: if logado() && uid.matches('dep_[A-Za-z0-9]{6,30}') && membro(e)
           && evDepois(e).status == 'aberto'
@@ -90,7 +102,8 @@ service cloud.firestore {
           && uid in getAfter(pDoc(e, request.auth.uid)).data.get('dependentes', []);
         // atualizar a própria ficha (nome e lista de dependentes)
         allow update: if logado() && request.auth.uid == uid
-          && request.resource.data.keys().hasOnly(['nome', 'entrouEm', 'dependentes'])
+          && request.resource.data.keys().hasOnly(['nome', 'entrouEm', 'dependentes', 'deVaga'])
+          && request.resource.data.get('deVaga', '') == resource.data.get('deVaga', '')
           && txt(request.resource.data.nome, 40) && listaDepsValida(e);
         // responsável muda o nome do dependente (o vínculo não muda)
         allow update: if logado() && souResponsavelDe(e, uid)
@@ -101,6 +114,22 @@ service cloud.firestore {
           && ev(e).status == 'aberto' && ev(e).organizadorUid != uid;
         // remover dependente: o responsável, antes do sorteio
         allow delete: if logado() && souResponsavelDe(e, uid) && ev(e).status == 'aberto';
+        // vincular-se a uma vaga: a vaga some no mesmo lote em que a ficha da pessoa é criada apontando para ela
+        allow delete: if logado() && ehVaga() && ev(e).status == 'aberto'
+          && getAfter(pDoc(e, request.auth.uid)) != null
+          && getAfter(pDoc(e, request.auth.uid)).data.get('deVaga', '') == uid;
+        // organizador remove qualquer pessoa (menos ele mesmo) antes do sorteio
+        allow delete: if logado() && organizador(e) && ev(e).status == 'aberto' && uid != request.auth.uid;
+      }
+
+      // e-mail de quem entrou: só a própria pessoa e o organizador leem
+      match /contatos/{uid} {
+        allow read: if logado() && (request.auth.uid == uid || organizador(e));
+        allow create, update: if logado() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['email', 'nome'])
+          && request.resource.data.email == request.auth.token.email
+          && txt(request.resource.data.nome, 60);
+        allow delete: if logado() && (request.auth.uid == uid || organizador(e));
       }
 
       match /perfis/{uid} {
