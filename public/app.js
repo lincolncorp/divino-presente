@@ -143,13 +143,21 @@
 
   async function telaInicio() {
     const r = await tentar(() => api.meusEventos());
-    const evs = (r && r.eventos) || [];
+    if (!r) {
+      app().innerHTML = `<section class="cartao alerta"><h3>Não consegui carregar seus grupos</h3>
+        <p>Seus grupos continuam salvos. Pode ser a conexão: verifique a internet e tente de novo.</p>
+        <button class="btn" data-acao="recarregar">Tentar de novo</button></section>${rodape()}`;
+      app().onclick = (e) => { if (e.target.closest("[data-acao=recarregar]")) render(); };
+      ligarRodape();
+      return;
+    }
+    const evs = r.eventos || [];
     const primeiro = (usuario.nome || "").split(" ")[0];
     const cartaoGrupo = (e) => `
       <article class="grupo" data-id="${esc(e.id)}">
         <a class="grupo-abrir" href="#/e/${esc(e.id)}">
           <span class="grupo-nome">${esc(e.nome)}</span>
-          <span class="grupo-info">${e.dataRevelacao ? "📅 " + fmtData(e.dataRevelacao) + " · " : ""}${STATUS[e.status] || ""}${e.souOrganizador ? " · você organiza" : ""}</span>
+          <span class="grupo-info">${e.semDetalhes ? "Toque em Abrir para ver os detalhes · " : ""}${e.dataRevelacao ? "📅 " + fmtData(e.dataRevelacao) + " · " : ""}${STATUS[e.status] || ""}${e.souOrganizador ? " · você organiza" : ""}</span>
         </a>
         <div class="grupo-acoes">
           <a class="btn pequeno-btn" href="#/e/${esc(e.id)}">Abrir</a>

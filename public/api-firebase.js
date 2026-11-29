@@ -5,10 +5,12 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
   onAuthStateChanged, signOut, browserLocalPersistence, setPersistence,
+  connectAuthEmulator, signInWithCredential,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, getDocs, setDoc, collection, writeBatch,
+  initializeFirestore, doc, getDoc, getDocs, setDoc, collection, writeBatch,
   serverTimestamp, query, orderBy, arrayUnion, arrayRemove, deleteDoc, updateDoc,
+  connectFirestoreEmulator,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const FAIXAS = ["", "crianca", "adolescente", "adulto", "60mais"];
@@ -33,7 +35,16 @@ export function criarApi(config) {
   const app = initializeApp(config);
   const auth = getAuth(app);
   setPersistence(auth, browserLocalPersistence);
-  const db = getFirestore(app);
+  const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+
+  // Só para testes automatizados: ?emulador no endereço conecta aos emuladores locais do Firebase.
+  const emulador = new URLSearchParams(location.search).has("emulador") && ["localhost", "127.0.0.1"].includes(location.hostname);
+  if (emulador) {
+    connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+    connectFirestoreEmulator(db, "127.0.0.1", 8089);
+    window.__entrarTeste = (email, nome) => signInWithCredential(auth,
+      GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, email_verified: true, name: nome || email })));
+  }
 
   const uid = () => {
     if (!auth.currentUser) throw new Error("Entre com sua conta Google.");
@@ -71,7 +82,8 @@ export function criarApi(config) {
     try { return await f(d); }
     catch (e) {
       if (e && e.code === "permission-denied") throw new Error("Você não tem acesso a isso.");
-      if (e && e.code === "unavailable") throw new Error("Sem conexão. Tente de novo.");
+      if (e && (e.code === "unavailable" || /offline/i.test(e.message || ""))) throw new Error("Sem conexão com o servidor. Verifique a internet e toque em Tentar de novo.");
+      console.error("[DivinoPresente]", e && e.code, e && e.message);
       throw new Error(e && e.message ? e.message : "Algo deu errado.");
     }
   };
@@ -236,8 +248,15 @@ export function criarApi(config) {
       const vistos = new Set(), saida = [], remover = [];
       for (const item of lista) {
         if (vistos.has(item.id)) continue; vistos.add(item.id);
-        const e = await getDoc(evRef(item.id)).catch(() => null);
-        if (!e || !e.exists() || e.data().status === "cancelado") { remover.push(item); continue; }
+        let e;
+        try { e = await getDoc(evRef(item.id)); }
+        catch (erro) {
+          // sem conexão ou falha momentânea: mostra o grupo mesmo assim; NUNCA remove da lista por erro
+          console.error("[DivinoPresente] grupo", item.id, erro && erro.code);
+          saida.push({ id: item.id, nome: item.nome, status: "", semDetalhes: true });
+          continue;
+        }
+        if (!e.exists() || e.data().status === "cancelado") { remover.push(item); continue; }
         const d = e.data();
         saida.push({ id: item.id, nome: d.nome, valor: d.valor, dataRevelacao: d.dataRevelacao, status: d.status, souOrganizador: d.organizadorUid === uid() });
       }

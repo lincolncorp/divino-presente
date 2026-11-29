@@ -89,6 +89,8 @@ Cobrem:
 - **Desejos, correio e compras:** faixa, tamanhos e "evite" chegam a quem tirou; o correio secreto é anônimo; o "já comprei" aparece só como contagem; refazer o sorteio zera as mensagens e as compras.
 - **Qualidade:** nenhuma tela com campo de senha, sem rolagem lateral no celular, botões de 44px ou mais, sem erros no console e proteção contra nome com código HTML.
 
+**Ponta a ponta (app real + Firebase em emulador)**, pasta `testes-e2e/`: login Google simulado, Firestore e regras de verdade; organizador cria, convidados entram pelo link, sorteio e revelação. Rode antes de publicar.
+
 **Regras de segurança**, pasta `testes-regras/` (emulador do Firebase, precisa de Java): `cd testes-regras && npm install && npm test`.
 
 ## Observações
