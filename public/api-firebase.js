@@ -8,7 +8,7 @@ import {
   connectAuthEmulator, signInWithCredential,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  initializeFirestore, doc, getDoc, getDocs, setDoc, collection, writeBatch,
+  initializeFirestore, doc, getDoc, getDocFromServer, getDocs, setDoc, collection, writeBatch,
   serverTimestamp, query, orderBy, arrayUnion, arrayRemove, deleteDoc, updateDoc,
   connectFirestoreEmulator,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -91,9 +91,11 @@ export function criarApi(config) {
   const api = {
     demo: false,
     usuario: () => auth.currentUser && { uid: auth.currentUser.uid, nome: auth.currentUser.displayName || "", email: auth.currentUser.email || "" },
-    aoMudarLogin: (cb) => onAuthStateChanged(auth, (u) => {
-      // guarda nome e e-mail da conta Google no documento privado da pessoa (só ela lê)
-      if (u) setDoc(doc(db, "usuarios", u.uid), { email: u.email || "", nome: u.displayName || "", ultimoAcesso: serverTimestamp() }, { merge: true }).catch(() => {});
+    aoMudarLogin: (cb) => onAuthStateChanged(auth, async (u) => {
+      // guarda nome e e-mail da conta Google no documento privado da pessoa (só ela lê).
+      // ESPERA a gravação terminar antes de mostrar as telas: ler a lista ao mesmo tempo
+      // devolvia só a parte recém-gravada, sem os grupos (bug da lista vazia).
+      if (u) await setDoc(doc(db, "usuarios", u.uid), { email: u.email || "", nome: u.displayName || "", ultimoAcesso: serverTimestamp() }, { merge: true }).catch(() => {});
       cb(api.usuario());
     }),
     async entrarGoogle() {
@@ -243,7 +245,8 @@ export function criarApi(config) {
     // Lista os grupos da pessoa com data e situação; grupos excluídos somem da lista.
     meusEventos: proteger(async () => {
       const uref = doc(db, "usuarios", uid());
-      const u = await getDoc(uref);
+      // lê do servidor (a cópia local pode estar incompleta); se estiver sem conexão, usa a local
+      const u = await getDocFromServer(uref).catch(() => getDoc(uref));
       const lista = u.exists() ? u.data().eventos || [] : [];
       const vistos = new Set(), saida = [], remover = [];
       for (const item of lista) {

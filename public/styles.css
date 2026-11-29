@@ -269,3 +269,5 @@ fieldset.ajuda legend { padding: 0 6px; font-size: var(--fs-16); font-weight: va
 .mini.perigo { color: #B23A2A; }
 .mini.perigo:hover { background: #FDECEA; }
 .grupo-nome, .nome-amigo, h2 { overflow-wrap: anywhere; }
+
+.versao { font-size: var(--fs-12); color: #A8999F; margin: 4px 0 0; }

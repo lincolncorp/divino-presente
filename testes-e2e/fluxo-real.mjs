@@ -34,6 +34,20 @@ await org.goto(BASE + "#/"); await org.waitForTimeout(2000);
 const nGrupos = await org.locator(".grupo").count();
 ok(nGrupos === 1, `início mostra o grupo (achou ${nGrupos}) toast: ${await textoToast(org)}`);
 
+// cenário do celular: app aberto de novo já logado (login restaurado + gravação de "último acesso" ao mesmo tempo)
+for (let i = 0; i < 3; i++) {
+  await org.goto("about:blank"); await org.goto(BASE + "#/");
+  await org.locator(".grupo, .cartao h3").first().waitFor({ timeout: 8000 }).catch(() => {});
+  await org.waitForTimeout(1500);
+  const n = await org.locator(".grupo").count();
+  ok(n === 1, `reabrindo já logado (${i + 1}ª vez) mostra o grupo (achou ${n})`);
+}
+
+// desejos salvos continuam lá ao reabrir o grupo
+await org.goto("about:blank"); await org.goto(link);
+await org.getByLabel(/Lista de desejos/).waitFor({ timeout: 8000 }).catch(() => {});
+ok((await org.getByLabel(/Lista de desejos/).inputValue().catch(() => "")) === "Livro devocional", "desejos salvos aparecem ao reabrir");
+
 // convidados
 const conv = [];
 for (const [email, nome] of [["vo@x.com", "Vó Maria"], ["tio@x.com", "Tio João"]]) {

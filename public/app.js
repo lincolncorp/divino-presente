@@ -1,5 +1,6 @@
 // Divino Presente — interface
 (function () {
+  const VERSAO = "202611291039";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo" };
@@ -548,7 +549,7 @@
   }
 
   // ---------- rodapé e demo ----------
-  const rodape = () => `<footer class="rodape"><button class="mini" data-sair>Sair</button><p>Feito com 💛 para abençoar famílias</p></footer>`;
+  const rodape = () => `<footer class="rodape"><button class="mini" data-sair>Sair</button><p>Feito com 💛 para abençoar famílias</p><p class="versao">versão ${VERSAO}</p></footer>`;
   function ligarRodape() {
     const s = $("[data-sair]");
     if (s) s.addEventListener("click", async (e) => { e.stopPropagation(); await api.sair(); ir("#/"); });
