@@ -1,0 +1,13 @@
+{
+  "name": "divino-presente-testes-funcionais",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:ver": "playwright test --headed",
+    "relatorio": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.48.0",
+    "http-server": "^14.1.1"
+  }
+}

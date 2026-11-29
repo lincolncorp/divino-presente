@@ -51,6 +51,25 @@ firestore.rules    regras de segurança (quem pode ler o quê)
 servidor-blaze/    versão com sorteio no servidor (exige plano Blaze), para o futuro
 ```
 
+## Testes
+
+**Funcionais (Playwright)**, pasta `testes-funcionais/`. Rodam no modo demonstração, em tela de Android e de iPhone:
+```bash
+cd testes-funcionais
+npm install
+npx playwright install chromium
+npm test            # ou: npm run test:ver   (abre o navegador para assistir)
+```
+Cobrem:
+- **Links recebidos:** quem abre o convite deslogado vê só "Entrar com Google", **nunca** tela de criar senha, e-mail/senha ou cadastro. Depois do login cai direto no grupo; quem já participa não vê a entrada de novo; link depois do sorteio, link de grupo inexistente e link quebrado também estão cobertos.
+- **Links compartilhados:** o convite do WhatsApp leva o link certo e o versículo, e a mensagem do dia não revela pares.
+- **Novo acesso:** o link funciona uma vez só, e o acesso antigo é avisado.
+- **Sorteio:** ninguém tira a si mesmo, todos são tirados, o organizador não vê os pares, só o organizador sorteia e o mínimo é de 3 pessoas.
+- **Desejos, correio e compras:** faixa, tamanhos e "evite" chegam a quem tirou; o correio secreto é anônimo; o "já comprei" aparece só como contagem; refazer o sorteio zera as mensagens e as compras.
+- **Qualidade:** nenhuma tela com campo de senha, sem rolagem lateral no celular, botões de 44px ou mais, sem erros no console e proteção contra nome com código HTML.
+
+**Regras de segurança**, pasta `testes-regras/` (emulador do Firebase, precisa de Java): `cd testes-regras && npm install && npm test`.
+
 ## Observações
 
 - **Link aberto pelo WhatsApp:** no Android abre no Chrome e o login Google funciona. Se aparecer erro de login, use "abrir no navegador".
