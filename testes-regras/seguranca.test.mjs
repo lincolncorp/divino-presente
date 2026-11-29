@@ -38,6 +38,8 @@ await t("entrar depois do sorteio", assertFails(s(db("d"), "participantes", "d")
 
 // perfis
 await t("b salva perfil", assertSucceeds(s(db("b"), "perfis", "b").set({ desejos: "livro", oracao: "", faixa: "adulto", tamanhos: "", evitar: "" })));
+await t("b salva roupa e calçado", assertSucceeds(s(db("b"), "perfis", "b").set({ desejos: "livro", oracao: "", faixa: "adulto", roupa: "GG", calcado: "38", tamanhos: "", evitar: "" })));
+await t("campo estranho no perfil", assertFails(s(db("b"), "perfis", "b").set({ desejos: "x", oracao: "", faixa: "", roupa: "G", calcado: "38", tamanhos: "", evitar: "", cpf: "123" })));
 await t("a (tirou b) lê perfil de b", assertSucceeds(s(db("a"), "perfis", "b").get()));
 await t("c lê perfil de b", assertFails(s(db("c"), "perfis", "b").get()));
 await t("org lê perfil de b", assertFails(s(db("org"), "perfis", "b").get()));

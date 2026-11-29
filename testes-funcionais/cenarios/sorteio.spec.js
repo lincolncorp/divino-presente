@@ -40,24 +40,54 @@ test("só o organizador vê o botão de sortear", async ({ page }) => {
   await expect(page.getByText(/Aguardando o organizador/)).toBeVisible();
 });
 
-test("desejos, faixa, tamanhos e 'evite' chegam a quem tirou", async ({ page }) => {
+test("desejos, faixa, roupa, calçado, outros tamanhos e 'evite' chegam a quem tirou", async ({ page }) => {
   await abrirDemo(page);
   await serPessoa(page, "vo");
   await page.getByLabel(/Lista de desejos/).fill("Uma manta azul");
-  await page.getByLabel(/Tamanhos/).fill("Chinelo 36");
+  await expect(page.locator("fieldset.ajuda")).toBeVisible(); // sempre aberto
+  await page.getByLabel(/Tamanho de roupa/).selectOption("GG");
+  await page.getByLabel(/Número do calçado/).selectOption("37");
+  await page.getByLabel(/Outros tamanhos/).fill("anel 16");
   await page.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.locator(".toast", { hasText: "Salvo" })).toBeVisible();
+  await expect(page.locator(".toast", { hasText: /salvas/ })).toBeVisible();
   await sortear(page);
   for (const quem of ["organizador", "tio", "ana", "pedro"]) {
     if ((await quemTirou(page, quem)) === "Vó Maria") {
       await expect(page.locator("#revelacao")).toContainText("Uma manta azul");
-      await expect(page.locator("#revelacao")).toContainText("Chinelo 36");
+      await expect(page.locator(".ficha", { hasText: "Roupa" })).toContainText("GG");
+      await expect(page.locator(".ficha", { hasText: "Calçado" })).toContainText("nº 37");
+      await expect(page.locator(".ficha", { hasText: "Outros tamanhos" })).toContainText("anel 16");
       await expect(page.locator("#revelacao")).toContainText("60 anos ou mais");
       await expect(page.locator("#revelacao")).toContainText(/Evite/);
       return;
     }
   }
   throw new Error("ninguém tirou a Vó Maria");
+});
+
+test("oração em destaque: com pedido mostra o pedido; sem pedido, convida a orar mesmo assim", async ({ page }) => {
+  await abrirDemo(page);
+  await sortear(page);
+  const vistos = {};
+  for (const quem of ["organizador", "vo", "tio", "ana", "pedro"]) {
+    const nome = await quemTirou(page, quem);
+    const card = page.locator(".cartao-oracao");
+    await expect(card).toBeVisible();
+    await expect(card).toContainText(`Ore por ${nome}`);
+    vistos[nome] = await card.innerText();
+  }
+  expect(vistos["Vó Maria"]).toContain("Saúde para toda a família");
+  expect(vistos["Ana"]).toMatch(/não deixou um pedido/); // Ana não tem pedido de oração
+});
+
+test("aviso de salvo aparece no topo e o botão confirma", async ({ page }) => {
+  await abrirDemo(page);
+  await page.getByRole("button", { name: "Salvar" }).click();
+  const toast = page.locator(".toast");
+  await expect(toast).toBeVisible();
+  const caixa = await toast.boundingBox();
+  expect(caixa.y).toBeLessThan(120);
+  await expect(page.getByRole("button", { name: "✓ Salvo" })).toBeVisible();
 });
 
 test("correio secreto: pergunta chega anônima e a resposta volta", async ({ page }) => {

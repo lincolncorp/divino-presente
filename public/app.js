@@ -49,12 +49,16 @@
   }
   const blocoVersiculo = ([ref, txt]) => `<blockquote class="versiculo">“${esc(txt)}”<cite>${esc(ref)} · ARC</cite></blockquote>`;
 
-  function aviso(msg, tipo = "") {
+  // Aviso no topo da tela, grande e com contraste; um por vez.
+  function aviso(msg, tipo = "ok") {
+    document.querySelectorAll(".toast").forEach((x) => x.remove());
     const t = document.createElement("div");
-    t.className = "toast " + tipo; t.textContent = msg;
+    t.className = "toast " + tipo;
+    t.setAttribute("role", tipo === "erro" ? "alert" : "status");
+    t.innerHTML = `<span class="toast-icone">${tipo === "erro" ? "!" : "✓"}</span><span>${esc(msg)}</span>`;
     document.body.appendChild(t);
-    setTimeout(() => t.classList.add("sai"), 2600);
-    setTimeout(() => t.remove(), 3100);
+    setTimeout(() => t.classList.add("sai"), 3800);
+    setTimeout(() => t.remove(), 4300);
   }
 
   function janela(html) {
@@ -250,7 +254,7 @@
   }
   function textoDoDia(ev) {
     const [ref, txt] = versiculoDoDia();
-    return `✨ *${ev.nome}*\n▸ ${textoContagem(ev.dataRevelacao)} para a revelação!\n\n✝ "${txt}" (${ref})\n\nJá comprou o presente? Mandou uma mensagem secreta?\n${linkEvento(ev.id)}`;
+    return `✨ *${ev.nome}*\n▸ ${textoContagem(ev.dataRevelacao)} para a revelação!\n\n✝ "${txt}" (${ref})\n\n❤ Já orou hoje pela pessoa que você tirou?\nJá comprou o presente? Mandou uma mensagem secreta?\n${linkEvento(ev.id)}`;
   }
 
   const cartaoConvite = (ev) => `
@@ -262,6 +266,15 @@
     </section>`;
 
   const FAIXAS = [["", "Prefiro não dizer"], ["crianca", "Criança (até 12)"], ["adolescente", "Adolescente (13 a 17)"], ["adulto", "Adulto"], ["60mais", "60 anos ou mais"]];
+  const ROUPAS = ["PP", "P", "M", "G", "GG", "XG", "XGG"];
+  const ROUPAS_INFANTIS = ["2", "4", "6", "8", "10", "12", "14", "16"];
+  const opcoesRoupa = (atual = "") =>
+    `<option value="">Não informar</option>` +
+    `<optgroup label="Adulto">${ROUPAS.map((t) => `<option ${atual === t ? "selected" : ""}>${t}</option>`).join("")}</optgroup>` +
+    `<optgroup label="Infantil">${ROUPAS_INFANTIS.map((t) => `<option value="Infantil ${t}" ${atual === "Infantil " + t ? "selected" : ""}>Infantil ${t}</option>`).join("")}</optgroup>`;
+  const opcoesCalcado = (atual = "") =>
+    `<option value="">Não informar</option>` +
+    Array.from({ length: 32 }, (_, i) => String(15 + i)).map((n) => `<option ${atual === n ? "selected" : ""}>${n}</option>`).join("");
   const nomeFaixa = (v) => (FAIXAS.find(([k]) => k === v) || [, ""])[1];
 
   const cartaoPerfil = (ev) => `
@@ -269,15 +282,21 @@
       <h3>${ev.status === "aberto" ? "O que você gostaria de ganhar?" : "Meus desejos e oração"}</h3>
       <label>Lista de desejos <small>(só quem te tirar vai ver)</small>
         <textarea name="desejos" rows="3" maxlength="600" placeholder="ex.: livro, manta, chocolate meio amargo…">${esc(ev.eu.desejos)}</textarea></label>
-      <details class="mais" ${ev.eu.faixa || ev.eu.tamanhos || ev.eu.evitar ? "open" : ""}>
-        <summary>Ajude quem te tirar <small>(opcional)</small></summary>
+      <fieldset class="ajuda">
+        <legend>Ajude quem te tirar <small>(opcional)</small></legend>
         <label>Faixa de idade
           <select name="faixa">${FAIXAS.map(([v, t]) => `<option value="${v}" ${ev.eu.faixa === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-        <label>Tamanhos <small>(roupa, calçado…)</small>
-          <input name="tamanhos" maxlength="100" placeholder="ex.: camisa M, calçado 38" value="${esc(ev.eu.tamanhos)}"></label>
+        <div class="duas-colunas">
+          <label>👕 Tamanho de roupa
+            <select name="roupa">${opcoesRoupa(ev.eu.roupa)}</select></label>
+          <label>👟 Número do calçado
+            <select name="calcado">${opcoesCalcado(ev.eu.calcado)}</select></label>
+        </div>
+        <label>Outros tamanhos <small>(anel, calça, sutiã…)</small>
+          <input name="tamanhos" maxlength="100" placeholder="ex.: calça 42, anel 16" value="${esc(ev.eu.tamanhos)}"></label>
         <label>Não gosto de / não posso
           <input name="evitar" maxlength="200" placeholder="ex.: perfume, doces, chocolate" value="${esc(ev.eu.evitar)}"></label>
-      </details>
+      </fieldset>
       <label>🙏 Pedido de oração <small>(opcional — quem te tirar vai orar por você)</small>
         <textarea name="oracao" rows="2" maxlength="400" placeholder="ex.: pela saúde da família">${esc(ev.eu.oracao)}</textarea></label>
       <button class="btn" type="submit">Salvar</button>
@@ -355,15 +374,36 @@
     const a = await tentar(() => api.meuAmigo({ eventId: ev.id }));
     if (!a) return;
     estado.revelado[ev.id] = true;
+    const nome = esc(a.nome);
+    const linhas = [
+      a.faixa && ["Idade", esc(nomeFaixa(a.faixa))],
+      a.roupa && ["Roupa", esc(a.roupa)],
+      a.calcado && ["Calçado", "nº " + esc(a.calcado)],
+      a.tamanhos && ["Outros tamanhos", esc(a.tamanhos)],
+      a.evitar && ["Evite", nl(a.evitar)],
+    ].filter(Boolean);
     box.innerHTML = `
       <div class="aberto">
         <p class="suave">Você tirou</p>
-        <div class="nome-amigo">${esc(a.nome)}</div>
-        <div class="bloco"><h4>🎁 Gostaria de ganhar</h4><p>${a.desejos ? nl(a.desejos) : `<span class="suave">Ainda não escreveu. Pergunte pelo correio secreto!</span>`}</p>
-          ${a.faixa || a.tamanhos ? `<div class="etiquetas">${a.faixa ? `<span>👤 ${esc(nomeFaixa(a.faixa))}</span>` : ""}${a.tamanhos ? `<span>📏 ${esc(a.tamanhos)}</span>` : ""}</div>` : ""}</div>
-        ${a.evitar ? `<div class="bloco evitar"><h4>🚫 Evite</h4><p>${nl(a.evitar)}</p></div>` : ""}
-        ${blocoSugestoes(a, ev)}
-        ${a.oracao ? `<div class="bloco oracao"><h4>🙏 Ore por ${esc(a.nome)}</h4><p>${nl(a.oracao)}</p></div>` : ""}
+        <div class="nome-amigo">${nome}</div>
+
+        <div class="cartao-oracao">
+          <div class="oracao-titulo">🙏 Ore por ${nome}</div>
+          ${a.oracao
+            ? `<p class="oracao-pedido">“${nl(a.oracao)}”</p><p class="oracao-dica">Esse é o pedido de oração de ${nome}. Leve-o a Deus todos os dias até a revelação.</p>`
+            : `<p class="oracao-dica">${nome} não deixou um pedido, mas você pode orar mesmo assim: peça a Deus bênção, saúde e paz para ${nome} e a família, todos os dias até a revelação.</p>`}
+          <p class="oracao-verso">“Orai uns pelos outros.” <span>Tiago 5:16</span></p>
+        </div>
+
+        <div class="bloco desejos"><h4>🎁 Gostaria de ganhar</h4>
+          <p>${a.desejos ? nl(a.desejos) : `<span class="suave">Ainda não escreveu. Pergunte pelo correio secreto!</span>`}</p></div>
+
+        <div class="bloco dicas">
+          <h4>💡 Dicas para o presente</h4>
+          ${linhas.length ? `<dl class="fichas">${linhas.map(([k, v]) => `<div class="ficha ${k === "Evite" ? "ficha-evite" : ""}"><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
+          ${blocoSugestoes(a, ev)}
+        </div>
+
         ${blocoVersiculo(versiculoPessoal(ev.id + ev.eu.id))}
         <button class="mini" data-acao="esconder">🙈 Esconder</button>
       </div>`;
@@ -374,7 +414,7 @@
     if (!window.Sugestoes) return "";
     const lista = window.Sugestoes.sugerir({ desejos: a.desejos, faixa: a.faixa, evitar: a.evitar, valor: ev.valor });
     if (!lista.length) return "";
-    return `<div class="bloco sugestoes"><h4>💡 Ideias de presente</h4>
+    return `<div class="sugestoes"><p class="ideias-titulo">Ideias que combinam</p>
       <ul class="ideias">${lista.map((s) => `
         <li><span><b>${esc(s.titulo)}</b><small>${s.combinaComDesejo ? "✓ combina com o pedido · " : ""}~R$ ${s.preco} · Mercado Livre</small></span>
           <a class="btn secundario pequeno-btn" target="_blank" rel="noopener noreferrer sponsored" referrerpolicy="no-referrer" href="${esc(s.url)}">Ver opções</a></li>`).join("")}
@@ -448,7 +488,11 @@
       e.preventDefault();
       const d = Object.fromEntries(new FormData(fp));
       const r = await tentar(() => api.salvarPerfil({ eventId: ev.id, ...d }), fp.querySelector("button"));
-      if (r) { Object.assign(ev.eu, d); aviso("Salvo! ✅"); }
+      if (r) {
+        Object.assign(ev.eu, d); aviso("Pronto! Suas informações foram salvas.");
+        const bt = fp.querySelector("button"); bt.textContent = "✓ Salvo"; bt.classList.add("salvo");
+        setTimeout(() => { bt.textContent = "Salvar"; bt.classList.remove("salvo"); }, 2500);
+      }
     };
     const fm = $("#fMsg");
     if (fm) fm.onsubmit = async (e) => {

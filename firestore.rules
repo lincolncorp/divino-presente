@@ -61,7 +61,9 @@ service cloud.firestore {
       match /perfis/{uid} {
         allow read: if logado() && (request.auth.uid == uid || (temPar(e) && meuAmigo(e) == uid));
         allow create, update: if logado() && request.auth.uid == uid
-          && request.resource.data.keys().hasOnly(['desejos', 'oracao', 'faixa', 'tamanhos', 'evitar'])
+          && request.resource.data.keys().hasOnly(['desejos', 'oracao', 'faixa', 'roupa', 'calcado', 'tamanhos', 'evitar'])
+          && (!('roupa' in request.resource.data) || txt(request.resource.data.roupa, 12))
+          && (!('calcado' in request.resource.data) || txt(request.resource.data.calcado, 2))
           && txt(request.resource.data.desejos, 600) && txt(request.resource.data.oracao, 400)
           && txt(request.resource.data.faixa, 20) && txt(request.resource.data.tamanhos, 100)
           && txt(request.resource.data.evitar, 200);

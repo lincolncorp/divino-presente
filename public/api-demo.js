@@ -1,7 +1,7 @@
 // Modo demonstração: simula o servidor no próprio aparelho para testar
 // o fluxo trocando de "pessoa". Não usar para o sorteio de verdade.
 (function () {
-  const CHAVE = "divino-presente-demo-v2";
+  const CHAVE = "divino-presente-demo-v3";
   const PESSOAS = [
     { uid: "u1", nome: "Você (organizador)" },
     { uid: "u2", nome: "Vó Maria" },
@@ -18,11 +18,11 @@
 
   function semente() {
     const ps = [
-      ["p1", "u1", "Éber", "Livro devocional ou uma caneca bonita", "Sabedoria no trabalho novo", "adulto", "Camisa G · calça 42", ""],
-      ["p2", "u2", "Vó Maria", "Manta para o sofá, cor clara", "Saúde para toda a família", "60mais", "Chinelo 36", "Doces e perfume forte"],
-      ["p3", "u3", "Tio João", "Camisa polo ou um vinho", "Pela viagem de janeiro", "adulto", "Camisa M · tênis 41", ""],
-      ["p4", "u4", "Ana", "Kit de chás ou um livro de receitas", "", "adulto", "", "Café"],
-      ["p5", "u5", "Pedro", "Fone de ouvido simples", "Pelas provas da faculdade", "adolescente", "Camiseta M", "Roupa social"],
+      ["p1", "u1", "Éber", "Livro devocional ou uma caneca bonita", "Sabedoria no trabalho novo", "adulto", "calça 42", "", "G", "42"],
+      ["p2", "u2", "Vó Maria", "Manta para o sofá, cor clara", "Saúde para toda a família", "60mais", "", "Doces e perfume forte", "M", "36"],
+      ["p3", "u3", "Tio João", "Camisa polo ou um vinho", "Pela viagem de janeiro", "adulto", "", "", "M", "41"],
+      ["p4", "u4", "Ana", "Kit de chás ou um livro de receitas", "", "adulto", "", "Café", "", ""],
+      ["p5", "u5", "Pedro", "Fone de ouvido simples", "Pelas provas da faculdade", "adolescente", "", "Roupa social", "M", "40"],
     ];
     return {
       atual: "u1",
@@ -31,8 +31,8 @@
         demo1: {
           nome: "Amigo Secreto da Família 2026", valor: "até R$ 80", dataRevelacao: hojeMais(25),
           organizadorUid: "u1", status: "aberto", compraram: 0,
-          participantes: ps.map(([id, uid, nome, desejos, oracao, faixa, tamanhos, evitar], i) => ({
-            id, uid, nome, desejos, oracao, faixa, tamanhos, evitar, comprou: false, uidsAnteriores: [], acessoReiniciado: false, ordem: i,
+          participantes: ps.map(([id, uid, nome, desejos, oracao, faixa, tamanhos, evitar, roupa, calcado], i) => ({
+            id, uid, nome, desejos, oracao, faixa, tamanhos, evitar, roupa, calcado, comprou: false, uidsAnteriores: [], acessoReiniciado: false, ordem: i,
           })),
           pares: {}, conversas: {},
         },
@@ -90,7 +90,7 @@
         ...base, souParticipante: true, souOrganizador: org,
         compraram: org ? e.compraram : undefined,
         participantes: e.participantes.map((p) => ({ id: p.id, nome: p.nome, aguardandoAcesso: org ? !p.uid : undefined })),
-        eu: { id: me.id, nome: me.nome, desejos: me.desejos, oracao: me.oracao, faixa: me.faixa || "", tamanhos: me.tamanhos || "", evitar: me.evitar || "", comprou: me.comprou, acessoReiniciado: me.acessoReiniciado },
+        eu: { id: me.id, nome: me.nome, desejos: me.desejos, oracao: me.oracao, faixa: me.faixa || "", roupa: me.roupa || "", calcado: me.calcado || "", tamanhos: me.tamanhos || "", evitar: me.evitar || "", comprou: me.comprou, acessoReiniciado: me.acessoReiniciado },
       };
     },
     entrar(u, d) {
@@ -109,6 +109,8 @@
       me.oracao = String(d.oracao || "").slice(0, 400);
       me.faixa = ["", "crianca", "adolescente", "adulto", "60mais"].includes(d.faixa) ? d.faixa : "";
       me.tamanhos = String(d.tamanhos || "").slice(0, 100);
+      me.roupa = String(d.roupa || "").slice(0, 12);
+      me.calcado = String(d.calcado || "").slice(0, 2);
       me.evitar = String(d.evitar || "").slice(0, 200);
       return { ok: true };
     },
@@ -127,7 +129,7 @@
     meuAmigo(u, d) {
       const e = ev(d.eventId), me = exigirEu(e, u);
       const a = e.participantes.find((p) => p.id === amigoDe(e, me.id));
-      return { nome: a.nome, desejos: a.desejos, oracao: a.oracao, faixa: a.faixa || "", tamanhos: a.tamanhos || "", evitar: a.evitar || "" };
+      return { nome: a.nome, desejos: a.desejos, oracao: a.oracao, faixa: a.faixa || "", roupa: a.roupa || "", calcado: a.calcado || "", tamanhos: a.tamanhos || "", evitar: a.evitar || "" };
     },
     marcarCompra(u, d) {
       const e = ev(d.eventId), me = exigirEu(e, u);

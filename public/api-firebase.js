@@ -12,6 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const FAIXAS = ["", "crianca", "adolescente", "adulto", "60mais"];
+const ROUPAS = ["PP", "P", "M", "G", "GG", "XG", "XGG", ...["2", "4", "6", "8", "10", "12", "14", "16"].map((n) => "Infantil " + n)];
 const DIAS_ATE_APAGAR = 30;
 
 function sortear(ids) {
@@ -133,7 +134,7 @@ export function criarApi(config) {
         participantes: lista.docs.map((p) => ({ id: p.id, nome: p.data().nome })),
         eu: {
           id: uid(), nome: eu.data().nome, desejos: pf.desejos || "", oracao: pf.oracao || "",
-          faixa: pf.faixa || "", tamanhos: pf.tamanhos || "", evitar: pf.evitar || "",
+          faixa: pf.faixa || "", roupa: pf.roupa || "", calcado: pf.calcado || "", tamanhos: pf.tamanhos || "", evitar: pf.evitar || "",
           comprou: minhaCompra.exists() && !!minhaCompra.data().comprou, acessoReiniciado: false,
         },
       };
@@ -152,6 +153,8 @@ export function criarApi(config) {
       await setDoc(sub(d.eventId, "perfis", uid()), {
         desejos: corta(d.desejos, 600), oracao: corta(d.oracao, 400),
         faixa: FAIXAS.includes(d.faixa) ? d.faixa : "",
+        roupa: ROUPAS.includes(d.roupa) ? d.roupa : "",
+        calcado: /^(1[5-9]|[2-3]\d|4[0-6])$/.test(d.calcado || "") ? d.calcado : "",
         tamanhos: corta(d.tamanhos, 100), evitar: corta(d.evitar, 200),
       });
       return { ok: true };
@@ -194,7 +197,7 @@ export function criarApi(config) {
       const d = pf.exists() ? pf.data() : {};
       return {
         nome: p.exists() ? p.data().nome : "?", desejos: d.desejos || "", oracao: d.oracao || "",
-        faixa: d.faixa || "", tamanhos: d.tamanhos || "", evitar: d.evitar || "",
+        faixa: d.faixa || "", roupa: d.roupa || "", calcado: d.calcado || "", tamanhos: d.tamanhos || "", evitar: d.evitar || "",
       };
     }),
 
