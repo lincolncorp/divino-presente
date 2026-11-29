@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202611291712";
+  const VERSAO = "202611291801";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -225,8 +225,83 @@
     return { tela: "inicio" };
   }
 
-  async function render() {
-    window.scrollTo(0, 0);
+  // ---------- app na Play Store ----------
+  // Preencha quando o app estiver publicado; vazio = o aviso não aparece (exceto com ?banner=1, para testar).
+  const LINK_PLAY = "";
+  (function marcarOrigem() {
+    try { if (/[?&]origem=app\b/.test(location.search)) localStorage.setItem("dp-no-app", "1"); } catch {}
+  })();
+  function dentroDoApp() {
+    try { if (localStorage.getItem("dp-no-app") === "1") return true; } catch {}
+    return document.referrer.startsWith("android-app://");
+  }
+  function mostrarAvisoApp() {
+    const forcar = /[?&]banner=1\b/.test(location.search);
+    if (!forcar && (!LINK_PLAY || !/Android/i.test(navigator.userAgent))) return false;
+    if (dentroDoApp()) return false;
+    try { const ate = Number(localStorage.getItem("dp-aviso-app-ate") || 0); if (!forcar && Date.now() < ate) return false; } catch {}
+    return true;
+  }
+  const avisoApp = () => mostrarAvisoApp() ? `
+    <section class="cartao aviso-app" id="avisoApp">
+      <div class="aviso-app-topo"><span class="aviso-app-icone">${MARCA}</span>
+        <div><h3>Baixe o app Divino Presente</h3>
+        <p class="pequeno">No app você recebe lembretes: <b>orar pelo pedido</b> de quem você tirou e <b>não esquecer o presente</b>. Um aviso por dia, no máximo.</p></div></div>
+      <a class="btn grande" href="${esc(LINK_PLAY || "https://play.google.com/store")}" target="_blank" rel="noopener" data-acao-app="baixar">Baixar na Play Store</a>
+      <button class="btn secundario" data-acao-app="depois">Agora não, continuar no site</button>
+    </section>` : "";
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-acao-app]"); if (!b) return;
+    try { localStorage.setItem("dp-aviso-app-ate", String(Date.now() + 14 * 864e5)); } catch {}
+    if (b.dataset.acaoApp === "depois") { e.preventDefault(); const c = $("#avisoApp"); if (c) c.remove(); }
+  });
+
+  // ---------- lembretes ----------
+  function cartaoLembretes() {
+    if (!api.lembretesEstado) return "";
+    const st = api.lembretesEstado();
+    const corpo = st === "ativo"
+      ? `<p><b>✓ Lembretes ligados neste celular.</b></p><p class="pequeno">De manhã, um convite para orar por quem você tirou; mais perto da data, um lembrete do presente. No máximo um aviso por dia, e nunca com o nome do seu amigo.</p>
+         <button class="mini" data-acao="desligarLembretes">Desligar lembretes</button>`
+      : st === "bloqueado"
+        ? `<p class="pequeno">As notificações estão bloqueadas neste navegador. Para receber os lembretes, libere as notificações do site nas configurações do navegador e volte aqui.</p>`
+        : st === "sem-suporte"
+          ? `<p class="pequeno">Este navegador não recebe lembretes. No iPhone, toque em <b>Compartilhar → Adicionar à Tela de Início</b> e abra pelo ícone.</p>`
+          : `<p class="pequeno">Receba um convite de manhã para <b>orar pelo pedido</b> de quem você tirou e, mais perto da data, um lembrete para <b>comprar o presente</b>. No máximo um aviso por dia, e nunca com o nome do seu amigo.</p>
+             <button class="btn" data-acao="ligarLembretes">Ligar lembretes</button>`;
+    return `<section class="cartao" id="lembretes"><h3>🔔 Lembretes</h3>${corpo}</section>`;
+  }
+
+  // escuta de mudanças do grupo aberto (troca de tela cancela)
+  let pararEscuta = null;
+  function escutarGrupo(ev) {
+    if (pararEscuta) { pararEscuta(); pararEscuta = null; }
+    if (!api.observarEvento) return;
+    let tempo = null;
+    const statusAntes = ev.status;
+    pararEscuta = api.observarEvento(ev.id, () => {
+      clearTimeout(tempo);
+      tempo = setTimeout(() => atualizarSozinho(ev, statusAntes), 1500);
+    }, !!ev.souParticipante);
+  }
+  async function atualizarSozinho(ev, statusAntes) {
+    if (Date.now() - (estado.ultimoRender || 0) < 3000) return;           // fui eu mesmo que mudei
+    const ativo = document.activeElement;
+    const digitando = ativo && /^(INPUT|TEXTAREA|SELECT)$/.test(ativo.tagName) && ativo.value;
+    if (digitando || document.querySelector(".fundo") || estado.revelado[ev.id + ":" + (ev.atual && ev.atual.id)]) {
+      aviso("O grupo foi atualizado. Toque em ↻ para ver.", "ok"); return;
+    }
+    const y = window.scrollY;
+    await render({ manterRolagem: true });
+    window.scrollTo(0, y);
+    const novo = rota();
+    if (novo.tela === "evento" && novo.id === ev.id) aviso(statusAntes === "aberto" && $("#revelacao") ? "O sorteio foi feito! Toque para ver quem você tirou." : "O grupo foi atualizado.");
+  }
+
+  async function render(op = {}) {
+    if (pararEscuta) { pararEscuta(); pararEscuta = null; }
+    estado.ultimoRender = Date.now();
+    if (!op.manterRolagem) window.scrollTo(0, 0);
     barraDemo();
     app().onclick = null; app().onchange = null;
     const r = rota();
@@ -296,6 +371,7 @@
         <p class="sobrancelha">${NOME_TEMA[temaPara()] ? "Tempo de " + NOME_TEMA[temaPara()] : "Amigo secreto"}</p>
         <h1 class="hero-titulo">Olá${primeiro ? ", " + esc(primeiro) : ""}!</h1>
         <p class="conta">Conectado como <b>${esc(usuario.email || usuario.nome || "")}</b></p></header>
+      ${avisoApp()}
       ${evs.length ? `
         <section class="cartao">
           <h3>Meus amigos secretos (${evs.length})</h3>
@@ -398,6 +474,7 @@
           <button class="btn grande" type="submit">Entrar no amigo secreto</button>
         </form>`;
       app().innerHTML = cabecalho + corpo + rodape();
+      escutarGrupo(ev);
       app().onclick = async (ev2) => {
         const b = ev2.target.closest("[data-acao=souEu]"); if (!b) return;
         if (!(await confirmar(`Você é <b>${esc(b.dataset.nome)}</b>?`, "Sim, sou eu"))) return;
@@ -432,7 +509,7 @@
           <p>Seu nome no sorteio: <b>${esc(ev.eu.nome)}</b></p>
           <p class="pequeno">Assim que o organizador sortear, abra este link para ver quem você tirou.</p>
         </section>`);
-      partes.push(cartaoConvite(ev), cartaoPerfil(ev), cartaoDependentes(ev), cartaoParticipantes(ev));
+      partes.push(avisoApp(), cartaoConvite(ev), cartaoPerfil(ev), cartaoLembretes(), cartaoDependentes(ev), cartaoParticipantes(ev));
       if (ev.souOrganizador && api.adicionarNomes) partes.push(`
         <form class="cartao" id="fNomes">
           <h3>➕ Cadastrar nomes na lista</h3>
@@ -453,7 +530,7 @@
             ${ev.total < 3 ? `<p class="pequeno">São necessárias pelo menos 3 pessoas.</p>` : ""}</section>`
         : `<section class="cartao"><p class="suave">⏳ Aguardando o organizador fazer o sorteio. Volte por este mesmo link depois.</p></section>`);
     } else if (ev.status === "sorteado") {
-      partes.push(cartaoRevelacao(ev), cartaoDia(ev), cartaoCompra(ev), cartaoCorreio(), cartaoPerfil(ev));
+      partes.push(avisoApp(), cartaoRevelacao(ev), cartaoLembretes(), cartaoDia(ev), cartaoCompra(ev), cartaoCorreio(), cartaoPerfil(ev));
       if (!ev.souOrganizador) partes.push(`<section class="cartao"><p class="pequeno">Dúvidas sobre o que fazer agora?</p>${botaoAjudaParticipante}</section>`);
       if (ev.souOrganizador) partes.push(cartaoParticipantes(ev), `
         <section class="cartao">
@@ -473,6 +550,7 @@
       if (alvo) { alvo.classList.add("realce"); alvo.scrollIntoView({ block: "start" }); }
     }
     ligarEvento(ev);
+    escutarGrupo(ev);
     ligarRodape();
     if (ev.status === "sorteado") carregarCorreio(ev.id, ev.atual.id);
     if (ev.status === "sorteado" && estado.revelado[ev.id + ":" + ev.atual.id]) mostrarAmigo(ev);
@@ -739,6 +817,14 @@
         if (await tentar(() => api.removerDependente({ eventId: ev.id, depId: b.dataset.id }), b)) { delete estado.como[ev.id]; aviso("Removido."); render(); }
       }
       if (a === "revelar") tentar(() => mostrarAmigo(ev), b);
+      if (a === "ligarLembretes") {
+        if (await tentar(() => api.ativarLembretes(), b)) { aviso("Pronto! Você vai receber os lembretes."); const c = $("#lembretes"); if (c) c.outerHTML = cartaoLembretes(); }
+        return;
+      }
+      if (a === "desligarLembretes") {
+        if (await tentar(() => api.desativarLembretes(), b)) { aviso("Lembretes desligados."); const c = $("#lembretes"); if (c) c.outerHTML = cartaoLembretes(); }
+        return;
+      }
       if (a === "orei") {
         marcarOracao(ev.id, ev.atual.id);
         const caixa = $("#sequencia"); if (caixa) caixa.innerHTML = blocoSequencia(ev.id, ev.atual.id);

@@ -1,1 +1,17 @@
-{ "projects": { "default": "divino-presente" } }
+{
+  "projects": {
+    "default": "divino-presente"
+  },
+  "targets": {
+    "divino-presente": {
+      "hosting": {
+        "prod": [
+          "divino-presente"
+        ],
+        "hml": [
+          "divino-presente-hml"
+        ]
+      }
+    }
+  }
+}

@@ -449,3 +449,9 @@ main > .btn.grande, main > .btn:not(.secundario) { background: var(--acento); co
 [data-tema="natal"] { --acento-texto: #8A5D10; }
 [data-tema="pascoa"] { --acento-texto: #5A47C4; }
 .nome-amigo { color: var(--acento-texto); }
+.persona { border-radius: 22px; padding: 10px 12px; gap: 8px; margin: 10px 0; }
+.persona-rotulo { width: 100%; margin: 0 0 2px 4px; }
+.aviso-app { box-shadow: inset 0 0 0 2px var(--acento); }
+.aviso-app-topo { display: flex; gap: 12px; align-items: flex-start; }
+.aviso-app-icone .logo { width: 52px; height: 52px; }
+.aviso-app h3 { font-size: 24px; margin-bottom: 4px; }

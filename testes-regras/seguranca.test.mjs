@@ -234,5 +234,14 @@ await t("mãe assume a criança indicada para ela", assertSucceeds(assumir("mae"
 await t("mãe preenche os desejos do filho", assertSucceeds(e5("mae").collection("perfis").doc("dep_filho00001").set({ desejos: "bola", oracao: "", faixa: "", roupa: "", calcado: "", tamanhos: "", evitar: "" })));
 await t("organizador assume o bebê ligado a ele", assertSucceeds(assumir("o5", "vaga_bebe00001", "dep_bebe000001")));
 await t("[isolamento] organizador do ev5 não indica responsável no ev4", assertFails(docEv("o5", "ev4").collection("participantes").doc("vaga_x00000009").set({ nome: "x", entrouEm: 1, vaga: true, responsavel: "o4" })));
+// ===== lembretes: tokens de notificação =====
+const disp = (u, id) => db(u).collection("dispositivos").doc(id);
+await t("pessoa grava o próprio token", assertSucceeds(disp("ana", "ana").set({ tokens: ["t1"], ativo: true, fuso: "America/Sao_Paulo" })));
+await t("pessoa lê o próprio token", assertSucceeds(disp("ana", "ana").get()));
+await t("outro lê o token da Ana", assertFails(disp("bia", "ana").get()));
+await t("outro grava token na Ana", assertFails(disp("bia", "ana").set({ tokens: ["x"] })));
+await t("campo estranho nos dispositivos", assertFails(disp("ana", "ana").set({ tokens: ["t1"], admin: true })));
+await t("tokens demais", assertFails(disp("ana", "ana").set({ tokens: Array.from({ length: 11 }, (_, i) => "t" + i) })));
+await t("sem login não lê dispositivos", assertFails(env.unauthenticatedContext().firestore().collection("dispositivos").doc("ana").get()));
 console.log(`OK: ${ok}  FALHAS: ${falhas.length}`); falhas.forEach((f) => console.log(" ✗ " + f));
 await env.cleanup(); process.exit(falhas.length ? 1 : 0);

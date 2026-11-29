@@ -59,3 +59,25 @@ test("nome comprido não estoura a tela", async ({ page }) => {
   const [scroll, largura] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   expect(scroll).toBeLessThanOrEqual(largura + 1);
 });
+
+test("lembretes: liga e desliga pelo cartão 🔔, explicando que não mostra o nome do amigo", async ({ page }) => {
+  await abrirDemo(page);
+  const c = page.locator("#lembretes");
+  await expect(c).toContainText("nunca com o nome do seu amigo");
+  await c.getByRole("button", { name: "Ligar lembretes" }).click();
+  await expect(page.locator("#lembretes")).toContainText("Lembretes ligados");
+  await page.locator("#lembretes").getByRole("button", { name: "Desligar lembretes" }).click();
+  await expect(page.locator("#lembretes").getByRole("button", { name: "Ligar lembretes" })).toBeVisible();
+});
+
+test("aviso 'Baixe o app': dá para fechar e continuar no site; não aparece dentro do app", async ({ page }) => {
+  await abrirDemo(page);
+  await page.goto("/?demo&banner=1#/e/demo1");
+  await expect(page.locator("#avisoApp")).toContainText("Baixe o app");
+  await page.getByRole("button", { name: /Agora não/ }).click();
+  await expect(page.locator("#avisoApp")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /Convide a família/ })).toBeVisible();   // segue no site
+  await page.goto("/?demo&origem=app#/e/demo1");
+  await page.goto("/?demo&banner=1#/e/demo1");
+  await expect(page.locator("#avisoApp")).toHaveCount(0);                               // aberto pelo app: nunca sugere baixar
+});

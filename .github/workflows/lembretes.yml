@@ -1,0 +1,41 @@
+# Lembretes do Divino Presente: oração de manhã, desejos/ideias ao meio-dia, presente no fim da tarde.
+# No máximo um aviso por dia por pessoa (a regra fica em lembretes/regras.mjs).
+# Precisa do segredo FIREBASE_SERVICE_ACCOUNT (Settings → Secrets and variables → Actions).
+name: Lembretes
+on:
+  schedule:
+    - cron: "37 11 * * *"   # 08:37 em Brasília — oração
+    - cron: "13 15 * * *"   # 12:13 — desejos / ideias
+    - cron: "23 21 * * *"   # 18:23 — presente
+  workflow_dispatch:
+    inputs:
+      turno:
+        description: "manha, meio ou tarde"
+        required: true
+        default: "manha"
+      simular:
+        description: "Só mostrar quem receberia (não envia)"
+        type: boolean
+        default: true
+concurrency: lembretes
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    if: ${{ vars.LEMBRETES_ATIVOS == 'sim' || github.event_name == 'workflow_dispatch' }}
+    defaults: { run: { working-directory: lembretes } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - name: Enviar
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          ARGS=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ARGS="--turno=${{ inputs.turno }}"
+            if [ "${{ inputs.simular }}" = "true" ]; then ARGS="$ARGS --simular"; fi
+          fi
+          node enviar.mjs $ARGS

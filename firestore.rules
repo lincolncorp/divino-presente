@@ -62,6 +62,15 @@ service cloud.firestore {
         && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email);
     }
 
+    // Lembretes: tokens de notificação de cada pessoa. Só a própria pessoa lê e grava;
+    // o robô de lembretes (GitHub Actions, conta de serviço) não passa por estas regras.
+    match /dispositivos/{uid} {
+      allow read, delete: if logado() && request.auth.uid == uid;
+      allow create, update: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tokens', 'ativo', 'atualizadoEm', 'fuso', 'ultimo', 'ultimoDia'])
+        && request.resource.data.get('tokens', []) is list && request.resource.data.get('tokens', []).size() <= 10;
+    }
+
     match /eventos/{e} {
       allow read: if logado();
       allow create: if logado()

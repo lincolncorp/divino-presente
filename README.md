@@ -136,6 +136,13 @@ Cobrem:
 - **iPhone:** funciona no Safari. Para "instalar", toque em *Compartilhar → Adicionar à Tela de Início*.
 - **Testes:** `cd servidor-blaze && npm test` verifica o sorteio (ninguém tira a si mesmo, ciclo único, distribuição).
 
+## Atualização sozinha e lembretes
+
+- **Grupo ao vivo:** com o grupo aberto, o app escuta mudanças (sorteio feito, alguém entrou ou saiu) e atualiza sozinho. Se a pessoa estiver digitando, só aparece um aviso.
+- **🔔 Lembretes:** cartão para ligar as notificações (Web Push / Firebase Cloud Messaging). O token fica em `dispositivos/{uid}`, que só a própria pessoa lê. O envio é feito pelo robô em `lembretes/` (GitHub Actions); veja `lembretes/README.md`.
+- **Aviso "Baixe o app":** fica desligado até o app estar publicado (`LINK_PLAY` em `app.js`). Nunca aparece dentro do app (`?origem=app`).
+- **Homologação:** `publicar-hml.cmd` publica só o site de teste `divino-presente-hml.web.app`, a partir do ramo `homologacao`. `publicar.cmd` publica a produção a partir do `main`.
+
 ## Próximas versões (ideias combinadas)
 
 - Push diário (versículo + contagem) via GitHub Actions + Firebase Cloud Messaging, grátis

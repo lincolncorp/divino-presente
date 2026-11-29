@@ -10,8 +10,12 @@ import {
 import {
   initializeFirestore, doc, getDoc, getDocFromServer, getDocs, setDoc, collection, writeBatch,
   serverTimestamp, query, orderBy, where, arrayUnion, arrayRemove, deleteDoc, updateDoc,
-  connectFirestoreEmulator,
+  connectFirestoreEmulator, onSnapshot,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getMessaging, getToken, deleteToken, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+
+// Chave pública de Web Push (Firebase → Cloud Messaging → Certificados push da Web). É pública por natureza.
+const VAPID = "BGEleFkczpt1-fuPxId2Uk8pDuFWiXLwL2mRokzRTLaNWa0r1gDt_W5h78Tszq6BvfWaLvfENSqlnNUaI3CeE9Y";
 
 const FAIXAS = ["", "crianca", "adolescente", "adulto", "60mais"];
 const ROUPAS = ["PP", "P", "M", "G", "GG", "XG", "XGG", ...["2", "4", "6", "8", "10", "12", "14", "16"].map((n) => "Infantil " + n)];
@@ -192,6 +196,52 @@ export function criarApi(config) {
       await registrar(ref.id, nome);
       return { eventId: ref.id, semResponsavel };
     }),
+
+    // ---------- lembretes (notificações) ----------
+    // dispositivos/{uid}: tokens deste usuário. Só ele lê e grava; o robô de lembretes usa a conta de serviço.
+    async lembretesSuportados() {
+      try { return "Notification" in window && "serviceWorker" in navigator && (await isSupported()); } catch { return false; }
+    },
+    lembretesEstado() {
+      if (!("Notification" in window)) return "sem-suporte";
+      if (Notification.permission === "denied") return "bloqueado";
+      try { return localStorage.getItem("dp-lembretes") === "sim" && Notification.permission === "granted" ? "ativo" : "inativo"; } catch { return "inativo"; }
+    },
+    ativarLembretes: proteger(async () => {
+      if (!(await isSupported().catch(() => false))) throw new Error("Este navegador não recebe notificações. No Android, use o Chrome ou o app.");
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") throw new Error("As notificações ficaram bloqueadas. Libere nas configurações do navegador para receber os lembretes.");
+      const reg = await navigator.serviceWorker.register("sw.js");
+      await navigator.serviceWorker.ready;
+      const token = await getToken(getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg });
+      if (!token) throw new Error("Não consegui ligar os lembretes agora. Tente de novo.");
+      await setDoc(doc(db, "dispositivos", uid()), {
+        tokens: arrayUnion(token), ativo: true, atualizadoEm: serverTimestamp(),
+        fuso: Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo",
+      }, { merge: true });
+      try { localStorage.setItem("dp-lembretes", "sim"); localStorage.setItem("dp-token", token); } catch {}
+      return { ok: true };
+    }),
+    desativarLembretes: proteger(async () => {
+      let token = ""; try { token = localStorage.getItem("dp-token") || ""; } catch {}
+      if (token) await setDoc(doc(db, "dispositivos", uid()), { tokens: arrayRemove(token), atualizadoEm: serverTimestamp() }, { merge: true }).catch(() => {});
+      try { await deleteToken(getMessaging(app)); } catch {}
+      try { localStorage.removeItem("dp-lembretes"); localStorage.removeItem("dp-token"); } catch {}
+      return { ok: true };
+    }),
+
+    // Avisa quando algo muda no grupo (sorteio feito, alguém entrou ou saiu), sem precisar recarregar.
+    // Só lê o que mudou; a primeira leitura de cada escuta é ignorada.
+    observarEvento(eventId, aoMudar, souMembro) {
+      const parar = [];
+      const escutar = (ref) => {
+        let primeira = true;
+        parar.push(onSnapshot(ref, () => { if (primeira) { primeira = false; return; } aoMudar(); }, () => {}));
+      };
+      escutar(evRef(eventId));
+      if (souMembro) escutar(collection(db, "eventos", eventId, "participantes"));
+      return () => parar.forEach((f) => f());
+    },
 
     verEvento: proteger(async ({ eventId }) => {
       const e = await carregar(eventId);

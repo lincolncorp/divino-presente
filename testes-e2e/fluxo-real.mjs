@@ -102,6 +102,8 @@ ok(listaOrg.includes("vo@x.com") && listaOrg.includes("tio@x.com"), "organizador
 ok(!(await conv[1].locator(".pessoas").last().innerText()).includes("@"), "participante comum não vê e-mails");
 await org.getByRole("button", { name: /Sortear agora/ }).click(); await org.locator("[data-resp=sim]").click(); await org.waitForTimeout(2000);
 ok(/Sorteio feito/.test(await textoToast(org)), "sorteio: " + (await textoToast(org)));
+await conv[1].waitForTimeout(6000);
+ok(await conv[1].getByRole("button", { name: /Toque para ver/ }).isVisible().catch(() => false), "sem recarregar: a tela do participante mostra o sorteio sozinha");
 for (const p of [org, ...conv]) {
   await p.reload(); await p.waitForTimeout(2000);
   await p.getByRole("button", { name: /Toque para ver/ }).click(); await p.waitForTimeout(1500);

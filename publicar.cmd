@@ -13,7 +13,9 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-echo  0/3  Baixando a versao mais nova do GitHub...
+echo  0/3  Baixando a versao de PRODUCAO (ramo main) do GitHub...
+git fetch
+git checkout main
 git pull
 echo.
 echo  1/3  Entrando na conta Google (vai abrir o navegador)...
@@ -23,7 +25,7 @@ call npx --yes firebase-tools@13 login
 if errorlevel 1 goto erro
 echo.
 echo  2/3  Publicando regras de seguranca do banco e o app...
-call npx --yes firebase-tools@13 deploy --only hosting,firestore --project divino-presente
+call npx --yes firebase-tools@13 deploy --only hosting:prod,firestore --project divino-presente
 if errorlevel 1 goto erro
 echo.
 echo  3/3  Pronto! O app esta no ar em:
