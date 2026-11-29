@@ -4,10 +4,10 @@ Sorteio de amigo secreto em família: cada pessoa entra pelo próprio celular co
 
 ## Identidade visual
 
-- Fontes arredondadas: **Fredoka** (títulos) e **Nunito** (texto), do Google Fonts.
+- Interface no padrão do **Giro Design System** (Zanthus): fonte **Figtree** (400/500/700), cantos de 8px, bordas de 1px, superfícies sem sombra, botões filled/outlined/text, campos de 44px, chips em pílula e switch.
 - Cores: coral-terracota `#D4573F` (principal), mel `#F2B33D` (estrela e versículos), ameixa `#4A2545` (títulos e texto), sálvia `#5E9A6E` (confirmações), fundo pêssego-creme `#FFF6EC`.
 - Marca: presente com laço dourado e a estrela de Belém no topo (`public/icon.svg`).
-- Pensado para pessoas de mais idade: texto de 18px, botões altos e contraste forte.
+- Ajustes para pessoas de mais idade: texto de 17px, botões principais de 52px e contraste forte.
 
 ## Como funciona o segredo (plano grátis Spark)
 
