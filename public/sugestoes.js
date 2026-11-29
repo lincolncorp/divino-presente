@@ -10,8 +10,10 @@
 //  2. Abra o produto que quer indicar, copie a URL e cole no gerador (etiqueta sugerida: "divinopresente").
 //  3. Cole o link gerado (ex.: https://mercadolivre.com/sec/XXXXXXX) no campo `link` do item.
 // Enquanto `link` estiver vazio, o botão abre a busca comum do Mercado Livre (sem comissão).
-// AMAZON (Associados): basta a etiqueta abaixo. O link é uma BUSCA fixa do catálogo + a etiqueta;
-// nunca vai nome, desejos ou grupo.
+// AMAZON (Associados): o botão abre uma BUSCA filtrada, montada assim:
+//   termos do catálogo + palavras do catálogo que apareceram na lista de desejos + termo da idade
+//   + faixa de preço do grupo + etiqueta. Só vão palavras do vocabulário fixo do catálogo:
+//   nunca o texto livre da lista, nome ou grupo.
 (function () {
   const AMAZON_TAG = "divinopresent-20";
   const CATALOGO = [
@@ -44,6 +46,21 @@
 
   const sem = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
+  // Termo de idade para a busca da Amazon (adulto não precisa de filtro).
+  const IDADE = { crianca: "infantil", adolescente: "juvenil" };
+
+  function buscaAmazon(item, palavrasDoDesejo, faixa, teto) {
+    const termos = [];
+    const add = (t) => { const k = sem(t); if (k && !termos.some((x) => sem(x) === k)) termos.push(t); };
+    palavrasDoDesejo.forEach(add);
+    item.busca.split(/\s+/).forEach(add);
+    if (IDADE[faixa]) add(IDADE[faixa]);
+    let url = "https://www.amazon.com.br/s?k=" + encodeURIComponent(termos.join(" "));
+    // Faixa de preço (centavos): de 30% do valor até o valor do grupo + 15%.
+    if (teto) url += "&rh=" + encodeURIComponent("p_36:" + Math.round(teto * 30) + "-" + Math.round(teto * 115));
+    return url + "&tag=" + encodeURIComponent(AMAZON_TAG);
+  }
+
   // "até R$ 80", "R$80", "80 reais" -> 80
   function valorMaximo(texto) {
     const m = sem(texto).match(/(\d+[.,]?\d*)/);
@@ -65,14 +82,14 @@
       .map((i) => {
         const acertos = i.palavras.filter((p) => texto.includes(sem(p))).length;
         const pontos = acertos * 10 + (faixa && i.faixas.includes(faixa) ? 3 : 0) + (faixa ? 0 : 1);
-        return { item: i, acertos, pontos };
+        return { item: i, acertos, palavrasDoDesejo: i.palavras.filter((p) => texto.includes(sem(p))), pontos };
       })
       .filter((c) => !faixa || c.item.faixas.includes(faixa))
       .sort((a, b) => b.pontos - a.pontos || a.item.preco - b.item.preco);
-    return candidatos.slice(0, quantidade).map(({ item, acertos }) => {
+    return candidatos.slice(0, quantidade).map(({ item, acertos, palavrasDoDesejo }) => {
       const ml = item.link || "https://lista.mercadolivre.com.br/" + encodeURIComponent(item.busca.replace(/\s+/g, "-"));
       const lojas = [];
-      if (AMAZON_TAG) lojas.push({ nome: "Amazon", url: "https://www.amazon.com.br/s?k=" + encodeURIComponent(item.busca) + "&tag=" + encodeURIComponent(AMAZON_TAG), afiliado: true });
+      if (AMAZON_TAG) lojas.push({ nome: "Amazon", url: buscaAmazon(item, palavrasDoDesejo, faixa, teto), afiliado: true });
       lojas.push({ nome: "Mercado Livre", url: ml, afiliado: !!item.link });
       return { id: item.id, titulo: item.titulo, preco: item.preco, combinaComDesejo: acertos > 0, url: lojas[0].url, lojas };
     });
