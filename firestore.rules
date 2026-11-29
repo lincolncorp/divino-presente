@@ -1,11 +1,104 @@
 rules_version = '2';
-// Nenhum acesso direto do celular ao banco.
-// Tudo passa pela função "api", que confere quem está pedindo
-// e devolve só o que aquela pessoa pode ver.
+// Divino Presente — versão plano grátis (Spark), sem servidor.
+// O celular do organizador sorteia e grava os pares; estas regras garantem que:
+//  - cada par só é lido por quem tirou;
+//  - os desejos/oração de alguém só são lidos pelo dono e por quem o tirou;
+//  - o correio secreto só é lido pelos dois lados, sem revelar quem tirou;
+//  - o organizador vê só quem já comprou (não quem tirou quem).
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+    function logado() { return request.auth != null; }
+    function caminho(e) { return /databases/$(database)/documents/eventos/$(e); }
+    function ev(e) { return get(caminho(e)).data; }
+    function evDepois(e) { return getAfter(caminho(e)).data; }
+    function membro(e) { return exists(/databases/$(database)/documents/eventos/$(e)/participantes/$(request.auth.uid)); }
+    function organizador(e) { return ev(e).organizadorUid == request.auth.uid; }
+    function temPar(e) { return exists(/databases/$(database)/documents/eventos/$(e)/pares/$(request.auth.uid)); }
+    function meuAmigo(e) { return get(/databases/$(database)/documents/eventos/$(e)/pares/$(request.auth.uid)).data.recebe; }
+    function txt(v, max) { return v is string && v.size() <= max; }
+    function encerrado(e) { return ev(e).status != 'aberto'; }
+
+    match /usuarios/{uid} {
+      allow read, write: if logado() && request.auth.uid == uid;
+    }
+
+    match /eventos/{e} {
+      allow read: if logado();
+      allow create: if logado()
+        && request.resource.data.organizadorUid == request.auth.uid
+        && request.resource.data.status == 'aberto'
+        && txt(request.resource.data.nome, 60)
+        && txt(request.resource.data.valor, 30)
+        && txt(request.resource.data.dataRevelacao, 10)
+        && request.resource.data.rodada == 0;
+      // aberto -> sorteado (rodada +1); sorteado -> sorteado (refazer, rodada +1); sorteado -> arquivado
+      allow update: if logado() && resource.data.organizadorUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sorteadoEm', 'rodada'])
+        && ((resource.data.status == 'aberto' && request.resource.data.status == 'sorteado'
+              && request.resource.data.rodada == resource.data.rodada + 1)
+          || (resource.data.status == 'sorteado' && request.resource.data.status == 'sorteado'
+              && request.resource.data.rodada == resource.data.rodada + 1)
+          || (resource.data.status == 'sorteado' && request.resource.data.status == 'arquivado'
+              && request.resource.data.rodada == resource.data.rodada));
+
+      match /participantes/{uid} {
+        allow read: if logado() && membro(e);
+        allow create: if logado() && request.auth.uid == uid
+          && evDepois(e).status == 'aberto'
+          && request.resource.data.keys().hasOnly(['nome', 'entrouEm'])
+          && txt(request.resource.data.nome, 40);
+        allow update: if logado() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['nome', 'entrouEm'])
+          && txt(request.resource.data.nome, 40);
+      }
+
+      match /perfis/{uid} {
+        allow read: if logado() && (request.auth.uid == uid || (temPar(e) && meuAmigo(e) == uid));
+        allow create, update: if logado() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['desejos', 'oracao', 'faixa', 'tamanhos', 'evitar'])
+          && txt(request.resource.data.desejos, 600) && txt(request.resource.data.oracao, 400)
+          && txt(request.resource.data.faixa, 20) && txt(request.resource.data.tamanhos, 100)
+          && txt(request.resource.data.evitar, 200);
+        allow delete: if logado() && organizador(e) && encerrado(e);
+      }
+
+      match /pares/{uid} {
+        allow read: if logado() && request.auth.uid == uid;
+        // Só no mesmo lote que avança a rodada (sorteio ou refazer sorteio).
+        allow create, update: if logado() && organizador(e)
+          && evDepois(e).status == 'sorteado' && evDepois(e).rodada == ev(e).rodada + 1
+          && request.resource.data.keys().hasOnly(['recebe'])
+          && request.resource.data.recebe is string && request.resource.data.recebe != uid;
+        allow delete: if logado() && organizador(e) && encerrado(e);
+      }
+
+      match /compras/{uid} {
+        allow read: if logado() && (request.auth.uid == uid || organizador(e));
+        allow create, update: if logado() && request.auth.uid == uid && membro(e)
+          && request.resource.data.keys().hasOnly(['comprou'])
+          && request.resource.data.comprou is bool;
+        allow delete: if logado() && organizador(e) && encerrado(e);
+      }
+
+      // Conversa de "alvo" (quem foi tirado) com quem o tirou.
+      // Não guarda o id de quem tirou: o alvo nunca descobre quem é.
+      match /conversas/{alvo} {
+        function msgs() { return request.resource.data.mensagens; }
+        function antes() { return resource == null ? [] : resource.data.mensagens; }
+        function ultima() { return msgs()[msgs().size() - 1]; }
+        function souAlvo() { return request.auth.uid == alvo; }
+        function souQuemTirou() { return temPar(e) && meuAmigo(e) == alvo; }
+
+        allow read: if logado() && (souAlvo() || souQuemTirou());
+        allow create, update: if logado() && ev(e).status == 'sorteado'
+          && request.resource.data.keys().hasOnly(['mensagens'])
+          && msgs() is list && msgs().size() == antes().size() + 1 && msgs().size() <= 200
+          && msgs().hasAll(antes())
+          && ultima().keys().hasOnly(['de', 'texto', 'em'])
+          && txt(ultima().texto, 500) && ultima().em is int
+          && ((souAlvo() && ultima().de == 'amigo') || (souQuemTirou() && ultima().de == 'quemTirou'));
+        allow delete: if logado() && organizador(e) && encerrado(e);
+      }
     }
   }
 }

@@ -115,7 +115,8 @@
     sortear(u, d) {
       const e = ev(d.eventId);
       if (e.organizadorUid !== u) erro("Só o organizador pode sortear.");
-      if (e.status !== "aberto") erro("O sorteio já foi feito.");
+      if (!d.refazer && e.status !== "aberto") erro("O sorteio já foi feito.");
+      if (d.refazer) { e.pares = {}; e.conversas = {}; e.participantes.forEach((p) => { p.comprou = false; }); e.compraram = 0; }
       const ids = e.participantes.map((p) => p.id);
       if (ids.length < 3) erro("São necessários pelo menos 3 participantes.");
       for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }

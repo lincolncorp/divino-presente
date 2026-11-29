@@ -182,7 +182,7 @@
     const cabecalho = `
       <header class="topo"><a href="#/" class="voltar">‹ Início</a>
         <h2>${esc(ev.nome)}</h2>
-        <div class="chips"><span>📅 ${fmtData(ev.dataRevelacao)}</span>${ev.valor ? `<span>💰 ${esc(ev.valor)}</span>` : ""}<span>👥 ${ev.total}</span></div>
+        <div class="chips"><span>📅 ${fmtData(ev.dataRevelacao)}</span>${ev.valor ? `<span>💰 ${esc(ev.valor)}</span>` : ""}${ev.total ? `<span>👥 ${ev.total}</span>` : ""}</div>
         <div class="contagem">${textoContagem(ev.dataRevelacao)}</div>
       </header>`;
 
@@ -223,7 +223,12 @@
         : `<section class="cartao"><p class="suave">⏳ Aguardando o organizador fazer o sorteio. Volte por este mesmo link depois.</p></section>`);
     } else if (ev.status === "sorteado") {
       partes.push(cartaoRevelacao(ev), cartaoDia(ev), cartaoCompra(ev), cartaoCorreio(), cartaoPerfil(ev));
-      if (ev.souOrganizador) partes.push(cartaoParticipantes(ev));
+      if (ev.souOrganizador) partes.push(cartaoParticipantes(ev), `
+        <section class="cartao">
+          <h3>Refazer sorteio</h3>
+          <p class="pequeno">Use se alguém entrou errado ou precisa ser trocado. Todos passam a ter um novo amigo; mensagens do correio e "já comprei" são apagados.</p>
+          <button class="btn secundario" data-acao="refazer">🔄 Refazer sorteio</button>
+        </section>`);
     } else {
       partes.push(`<section class="cartao"><p>Este amigo secreto foi encerrado. Os pares e mensagens já foram apagados. 🙏</p></section>`);
     }
@@ -281,9 +286,9 @@
       ${ev.souOrganizador && ev.status === "sorteado" ? `<p class="progresso">🛍️ ${ev.compraram || 0} de ${ev.total} já compraram o presente</p>` : ""}
       <ul class="pessoas">${ev.participantes.map((p) => `
         <li><span>${esc(p.nome)}${p.id === ev.eu.id ? " <em>(você)</em>" : ""}${p.aguardandoAcesso ? ` <em class="aguardando">aguardando novo acesso</em>` : ""}</span>
-        ${ev.souOrganizador && p.id !== ev.eu.id ? `<button class="mini" data-acao="reenviar" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Reenviar acesso</button>` : ""}</li>`).join("")}
+        ${ev.souOrganizador && api.reenviarAcesso && p.id !== ev.eu.id ? `<button class="mini" data-acao="reenviar" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Reenviar acesso</button>` : ""}</li>`).join("")}
       </ul>
-      ${ev.souOrganizador ? `<p class="pequeno">Use "Reenviar acesso" só se a pessoa perdeu o acesso. O acesso antigo dela para de funcionar e ela é avisada.</p>` : ""}
+      ${ev.souOrganizador && api.reenviarAcesso ? `<p class="pequeno">Use "Reenviar acesso" só se a pessoa perdeu o acesso. O acesso antigo dela para de funcionar e ela é avisada.</p>` : ""}
     </section>`;
 
   const cartaoRevelacao = (ev) => `
@@ -383,6 +388,11 @@
         if (!(await confirmar(`Sortear entre <b>${ev.total}</b> pessoas?<br><small>${nomes}</small><br><br>Depois disso ninguém mais entra.`, "Sortear"))) return;
         const r = await tentar(() => api.sortear({ eventId: ev.id }), b);
         if (r) { aviso("Sorteio feito! 🎉 Avise o grupo."); render(); }
+      }
+      if (a === "refazer") {
+        if (!(await confirmar(`Refazer o sorteio entre <b>${ev.total}</b> pessoas?<br><br>O sorteio atual é apagado do banco, todos recebem um novo amigo, e as mensagens e os "já comprei" são zerados. Avise o grupo depois.`, "Refazer sorteio"))) return;
+        const r = await tentar(() => api.sortear({ eventId: ev.id, refazer: true }), b);
+        if (r) { estado.revelado = {}; aviso("Sorteio refeito! 🎉 Avise o grupo."); render(); }
       }
       if (a === "revelar") tentar(() => mostrarAmigo(ev), b);
       if (a === "esconder") { estado.revelado[ev.id] = false; $("#revelacao").outerHTML = cartaoRevelacao(ev); }

@@ -1,0 +1,75 @@
+import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
+import { readFileSync } from "fs";
+const env = await initializeTestEnvironment({ projectId: "demo-dp", firestore: { rules: readFileSync("firestore.rules", "utf8"), host: "127.0.0.1", port: 8089 } });
+const db = (u) => env.authenticatedContext(u).firestore();
+const E = "ev1"; let ok = 0, falhas = [];
+async function t(nome, p) { try { await p; ok++; } catch (e) { falhas.push(nome + ": " + e.message.split("\n")[0]); } }
+const ev = (d) => d.collection("eventos").doc(E);
+const s = (d, c, id) => ev(d).collection(c).doc(id);
+
+// criar evento + organizador participante (lote)
+{ const d = db("org"); const b = d.batch();
+  b.set(ev(d), { nome: "Natal", valor: "", dataRevelacao: "2026-12-24", organizadorUid: "org", status: "aberto", rodada: 0 });
+  b.set(s(d, "participantes", "org"), { nome: "Éber", entrouEm: 1 });
+  await t("criar evento", assertSucceeds(b.commit())); }
+await t("criar evento em nome de outro", assertFails(db("x").collection("eventos").doc("ev2").set({ nome: "a", valor: "", dataRevelacao: "2026-12-24", organizadorUid: "org", status: "aberto", rodada: 0 })));
+for (const u of ["a", "b", "c"]) await t("entrar " + u, assertSucceeds(s(db(u), "participantes", u).set({ nome: u, entrouEm: 2 })));
+await t("entrar em nome de outro", assertFails(s(db("a"), "participantes", "zz").set({ nome: "z", entrouEm: 2 })));
+await t("não-membro lista participantes", assertFails(ev(db("estranho")).collection("participantes").get()));
+await t("membro lista participantes", assertSucceeds(ev(db("a")).collection("participantes").get()));
+await t("participante cria par", assertFails(s(db("a"), "pares", "a").set({ recebe: "b" })));
+await t("organizador grava par sem avançar rodada", assertFails(s(db("org"), "pares", "a").set({ recebe: "b" })));
+await t("participante muda status", assertFails(ev(db("a")).update({ status: "sorteado", rodada: 1 })));
+
+// sorteio: org->a->b->c->org
+const pares1 = { org: "a", a: "b", b: "c", c: "org" };
+{ const d = db("org"); const b = d.batch();
+  for (const [q, r] of Object.entries(pares1)) b.set(s(d, "pares", q), { recebe: r });
+  b.update(ev(d), { status: "sorteado", sorteadoEm: 3, rodada: 1 });
+  await t("sortear", assertSucceeds(b.commit())); }
+await t("organizador lê par de outro", assertFails(s(db("org"), "pares", "a").get()));
+await t("organizador lista pares", assertFails(ev(db("org")).collection("pares").get()));
+await t("a lê o próprio par", assertSucceeds(s(db("a"), "pares", "a").get()));
+await t("a lê par de b", assertFails(s(db("a"), "pares", "b").get()));
+await t("entrar depois do sorteio", assertFails(s(db("d"), "participantes", "d").set({ nome: "d", entrouEm: 4 })));
+
+// perfis
+await t("b salva perfil", assertSucceeds(s(db("b"), "perfis", "b").set({ desejos: "livro", oracao: "", faixa: "adulto", tamanhos: "", evitar: "" })));
+await t("a (tirou b) lê perfil de b", assertSucceeds(s(db("a"), "perfis", "b").get()));
+await t("c lê perfil de b", assertFails(s(db("c"), "perfis", "b").get()));
+await t("org lê perfil de b", assertFails(s(db("org"), "perfis", "b").get()));
+await t("a escreve perfil de b", assertFails(s(db("a"), "perfis", "b").set({ desejos: "x", oracao: "", faixa: "", tamanhos: "", evitar: "" })));
+
+// correio secreto (conversa do alvo b; a é quem tirou b)
+const arr = (v) => ({ mensagens: v });
+await t("a pergunta para b", assertSucceeds(s(db("a"), "conversas", "b").set(arr([{ de: "quemTirou", texto: "tamanho?", em: 1 }]))));
+await t("b responde", assertSucceeds(s(db("b"), "conversas", "b").set(arr([{ de: "quemTirou", texto: "tamanho?", em: 1 }, { de: "amigo", texto: "M", em: 2 }]))));
+await t("b finge ser quem tirou", assertFails(s(db("b"), "conversas", "b").set(arr([{ de: "quemTirou", texto: "tamanho?", em: 1 }, { de: "amigo", texto: "M", em: 2 }, { de: "quemTirou", texto: "x", em: 3 }]))));
+await t("b apaga histórico", assertFails(s(db("b"), "conversas", "b").set(arr([{ de: "amigo", texto: "oi", em: 5 }]))));
+await t("c lê conversa de b", assertFails(s(db("c"), "conversas", "b").get()));
+await t("org lê conversa de b", assertFails(s(db("org"), "conversas", "b").get()));
+await t("c escreve na conversa de b", assertFails(s(db("c"), "conversas", "b").set(arr([{ de: "quemTirou", texto: "tamanho?", em: 1 }, { de: "amigo", texto: "M", em: 2 }, { de: "quemTirou", texto: "oi", em: 6 }]))));
+await t("b lê própria conversa", assertSucceeds(s(db("b"), "conversas", "b").get()));
+
+// compras
+await t("a marca compra", assertSucceeds(s(db("a"), "compras", "a").set({ comprou: true })));
+await t("org vê compras", assertSucceeds(ev(db("org")).collection("compras").get()));
+await t("b vê compra de a", assertFails(s(db("b"), "compras", "a").get()));
+
+// refazer sorteio
+const pares2 = { org: "b", b: "a", a: "c", c: "org" };
+{ const d = db("a"); const b = d.batch();
+  for (const [q, r] of Object.entries(pares2)) b.set(s(d, "pares", q), { recebe: r });
+  b.update(ev(d), { sorteadoEm: 9, rodada: 2 });
+  await t("participante refaz sorteio", assertFails(b.commit())); }
+{ const d = db("org"); const b = d.batch();
+  for (const [q, r] of Object.entries(pares2)) b.set(s(d, "pares", q), { recebe: r });
+  b.update(ev(d), { sorteadoEm: 9, rodada: 2 });
+  await t("organizador refaz sorteio", assertSucceeds(b.commit())); }
+await t("org apaga conversa ao refazer", assertSucceeds(s(db("org"), "conversas", "b").delete()));
+await t("org apaga compra ao refazer", assertSucceeds(s(db("org"), "compras", "a").delete()));
+await t("a (agora tira c) lê perfil de b", assertFails(s(db("a"), "perfis", "b").get()));
+await t("b (agora tira a) lê par novo", assertSucceeds(s(db("b"), "pares", "b").get()));
+
+console.log(`OK: ${ok}  FALHAS: ${falhas.length}`); falhas.forEach((f) => console.log(" ✗ " + f));
+await env.cleanup(); process.exit(falhas.length ? 1 : 0);
