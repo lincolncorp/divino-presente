@@ -1,4 +1,5 @@
-// Sugestões de presente com links de parceiros (Mercado Livre Afiliados; TikTok Shop no futuro).
+// Sugestões de presente com links de parceiros (Mercado Livre Afiliados e Amazon Associados).
+// Produtos do Mercado Livre escolhidos em 29/11/2026 (bem avaliados, preço de amigo secreto); links do Gerador de link (etiqueta eberlincoln).
 //
 // PRIVACIDADE: a escolha das sugestões acontece só no celular, comparando palavras-chave.
 // O link aberto é sempre um link FIXO do catálogo abaixo: nunca leva o nome da pessoa,
@@ -15,30 +16,30 @@
   const AMAZON_TAG = "divinopresent-20";
   const CATALOGO = [
     // id, título, palavras que puxam a sugestão, faixas, preço aproximado (R$), link de afiliado
-    { id: "manta", titulo: "Manta de sofá macia", palavras: ["manta", "coberta", "cobertor", "sofá", "frio", "casa"], faixas: ["adulto", "60mais"], preco: 70, busca: "manta sofa microfibra", link: "" },
-    { id: "caneca", titulo: "Caneca de cerâmica com versículo", palavras: ["caneca", "café", "chá", "xícara", "versículo", "bíblia"], faixas: ["adolescente", "adulto", "60mais"], preco: 40, busca: "caneca ceramica versiculo", link: "" },
-    { id: "biblia", titulo: "Bíblia de estudo / letra grande", palavras: ["bíblia", "biblia", "palavra", "estudo", "igreja", "letra grande"], faixas: ["adolescente", "adulto", "60mais"], preco: 90, busca: "biblia letra grande", link: "" },
-    { id: "devocional", titulo: "Livro devocional diário", palavras: ["livro", "devocional", "leitura", "ler", "oração", "fé"], faixas: ["adolescente", "adulto", "60mais"], preco: 50, busca: "livro devocional diario", link: "" },
-    { id: "cha", titulo: "Kit de chás especiais", palavras: ["chá", "cha", "chás", "infusão", "kit"], faixas: ["adulto", "60mais"], preco: 60, busca: "kit chas presente", link: "" },
+    { id: "manta", titulo: "Manta de microfibra macia", palavras: ["manta", "coberta", "cobertor", "sofá", "frio", "casa"], faixas: ["adulto", "60mais"], preco: 55, busca: "manta sofa microfibra", link: "https://meli.la/2GAxkfY" },
+    { id: "caneca", titulo: "Caneca de porcelana “O Senhor é meu pastor”", palavras: ["caneca", "café", "chá", "xícara", "versículo", "bíblia"], faixas: ["adolescente", "adulto", "60mais"], preco: 33, busca: "caneca ceramica versiculo", link: "https://meli.la/1tSm8QJ" },
+    { id: "biblia", titulo: "Bíblia com Harpa, letra extra grande", palavras: ["bíblia", "biblia", "palavra", "estudo", "igreja", "letra grande"], faixas: ["adolescente", "adulto", "60mais"], preco: 78, busca: "biblia letra grande", link: "https://meli.la/2YQHdYe" },
+    { id: "devocional", titulo: "Devocional “Oi Deus, sou eu de novo”", palavras: ["livro", "devocional", "leitura", "ler", "oração", "fé"], faixas: ["adolescente", "adulto", "60mais"], preco: 55, busca: "livro devocional diario", link: "https://meli.la/2iUBAxd" },
+    { id: "cha", titulo: "Kit presente de chás", palavras: ["chá", "cha", "chás", "infusão", "kit"], faixas: ["adulto", "60mais"], preco: 78, busca: "kit chas presente", link: "https://meli.la/1TJeEk9" },
     { id: "cafe", titulo: "Kit café gourmet", palavras: ["café", "cafe", "cafeteira", "grão", "gourmet"], faixas: ["adulto", "60mais"], preco: 70, busca: "kit cafe gourmet presente", link: "" },
-    { id: "chocolate", titulo: "Caixa de chocolates finos", palavras: ["chocolate", "doce", "doces", "bombom", "cacau"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 50, busca: "caixa chocolate presente", link: "" },
+    { id: "chocolate", titulo: "Tubo de M&M’s para presente", palavras: ["chocolate", "doce", "doces", "bombom", "cacau"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 55, busca: "caixa chocolate presente", link: "https://meli.la/1L9t8LF" },
     { id: "receitas", titulo: "Livro de receitas", palavras: ["receita", "receitas", "cozinhar", "cozinha", "bolo"], faixas: ["adulto", "60mais"], preco: 60, busca: "livro de receitas", link: "" },
-    { id: "chinelo", titulo: "Chinelo / pantufa confortável", palavras: ["chinelo", "pantufa", "calçado", "pé", "conforto"], faixas: ["adulto", "60mais"], preco: 50, busca: "pantufa confortavel", link: "" },
-    { id: "camisa", titulo: "Camisa polo", palavras: ["camisa", "polo", "roupa", "camiseta"], faixas: ["adolescente", "adulto", "60mais"], preco: 80, busca: "camisa polo masculina", link: "" },
-    { id: "fone", titulo: "Fone de ouvido bluetooth", palavras: ["fone", "música", "musica", "bluetooth", "ouvido"], faixas: ["adolescente", "adulto"], preco: 80, busca: "fone de ouvido bluetooth", link: "" },
-    { id: "garrafa", titulo: "Garrafa térmica", palavras: ["garrafa", "térmica", "água", "academia", "treino"], faixas: ["adolescente", "adulto"], preco: 60, busca: "garrafa termica inox", link: "" },
-    { id: "perfume", titulo: "Body splash / perfume suave", palavras: ["perfume", "colônia", "cheiro", "body splash"], faixas: ["adolescente", "adulto"], preco: 70, busca: "body splash presente", link: "" },
-    { id: "skincare", titulo: "Kit de cuidados com a pele", palavras: ["skincare", "creme", "pele", "hidratante", "beleza"], faixas: ["adolescente", "adulto"], preco: 70, busca: "kit skincare presente", link: "" },
-    { id: "planta", titulo: "Vaso com suculentas", palavras: ["planta", "plantas", "suculenta", "jardim", "flor", "vaso"], faixas: ["adulto", "60mais"], preco: 40, busca: "kit suculentas vaso", link: "" },
-    { id: "quebracabeca", titulo: "Quebra-cabeça 500 peças", palavras: ["quebra-cabeça", "quebra cabeça", "jogo", "passatempo"], faixas: ["adolescente", "adulto", "60mais"], preco: 50, busca: "quebra cabeca 500 pecas", link: "" },
-    { id: "jogo", titulo: "Jogo de tabuleiro para família", palavras: ["jogo", "tabuleiro", "família", "diversão"], faixas: ["crianca", "adolescente", "adulto"], preco: 90, busca: "jogo de tabuleiro familia", link: "" },
-    { id: "lego", titulo: "Blocos de montar", palavras: ["lego", "montar", "blocos", "brinquedo"], faixas: ["crianca"], preco: 80, busca: "blocos de montar infantil", link: "" },
-    { id: "pintura", titulo: "Kit de pintura e desenho", palavras: ["pintura", "desenho", "lápis", "colorir", "arte"], faixas: ["crianca", "adolescente"], preco: 50, busca: "kit pintura infantil", link: "" },
-    { id: "livroinfantil", titulo: "Bíblia infantil ilustrada", palavras: ["bíblia", "historinha", "livro", "infantil"], faixas: ["crianca"], preco: 50, busca: "biblia infantil ilustrada", link: "" },
-    { id: "pelucia", titulo: "Pelúcia", palavras: ["pelúcia", "ursinho", "boneco", "boneca"], faixas: ["crianca"], preco: 60, busca: "pelucia presente", link: "" },
-    { id: "luminaria", titulo: "Luminária de mesa LED", palavras: ["luminária", "luz", "leitura", "mesa", "quarto"], faixas: ["adolescente", "adulto", "60mais"], preco: 60, busca: "luminaria de mesa led", link: "" },
-    { id: "carteira", titulo: "Carteira de couro", palavras: ["carteira", "couro"], faixas: ["adolescente", "adulto", "60mais"], preco: 60, busca: "carteira couro masculina", link: "" },
-    { id: "bolsa", titulo: "Bolsa / necessaire", palavras: ["bolsa", "necessaire", "nécessaire", "viagem"], faixas: ["adolescente", "adulto", "60mais"], preco: 70, busca: "necessaire feminina", link: "" },
+    { id: "chinelo", titulo: "Pantufa atoalhada confortável", palavras: ["chinelo", "pantufa", "calçado", "pé", "conforto"], faixas: ["adulto", "60mais"], preco: 23, busca: "pantufa confortavel", link: "https://meli.la/2PRQ2Bk" },
+    { id: "camisa", titulo: "Camisa polo canelada", palavras: ["camisa", "polo", "roupa", "camiseta"], faixas: ["adolescente", "adulto", "60mais"], preco: 43, busca: "camisa polo masculina", link: "https://meli.la/13dbWwJ" },
+    { id: "fone", titulo: "Fone sem fio Xiaomi Redmi Buds", palavras: ["fone", "música", "musica", "bluetooth", "ouvido"], faixas: ["adolescente", "adulto"], preco: 78, busca: "fone de ouvido bluetooth", link: "https://meli.la/1Sr2Ysk" },
+    { id: "garrafa", titulo: "Garrafa térmica Termolar 1 L", palavras: ["garrafa", "térmica", "água", "academia", "treino"], faixas: ["adolescente", "adulto"], preco: 66, busca: "garrafa termica inox", link: "https://meli.la/1E2gZ8N" },
+    { id: "perfume", titulo: "Body splash Cuide-se Bem", palavras: ["perfume", "colônia", "cheiro", "body splash"], faixas: ["adolescente", "adulto"], preco: 64, busca: "body splash presente", link: "https://meli.la/2oY5o3d" },
+    { id: "skincare", titulo: "Kit skincare e maquiagem", palavras: ["skincare", "creme", "pele", "hidratante", "beleza"], faixas: ["adolescente", "adulto"], preco: 66, busca: "kit skincare presente", link: "https://meli.la/19cALZm" },
+    { id: "planta", titulo: "Kit com 10 suculentas", palavras: ["planta", "plantas", "suculenta", "jardim", "flor", "vaso"], faixas: ["adulto", "60mais"], preco: 34, busca: "kit suculentas vaso", link: "https://meli.la/1935Zig" },
+    { id: "quebracabeca", titulo: "Quebra-cabeça 500 peças", palavras: ["quebra-cabeça", "quebra cabeça", "jogo", "passatempo"], faixas: ["adolescente", "adulto", "60mais"], preco: 62, busca: "quebra cabeca 500 pecas", link: "https://meli.la/1mVoNir" },
+    { id: "jogo", titulo: "Jogo Perfil 8 (família)", palavras: ["jogo", "tabuleiro", "família", "diversão"], faixas: ["crianca", "adolescente", "adulto"], preco: 113, busca: "jogo de tabuleiro familia", link: "https://meli.la/2eYgqf6" },
+    { id: "lego", titulo: "Blocos de montar magnéticos", palavras: ["lego", "montar", "blocos", "brinquedo"], faixas: ["crianca"], preco: 50, busca: "blocos de montar infantil", link: "https://meli.la/2sM4DEt" },
+    { id: "pintura", titulo: "Maleta de pintura infantil", palavras: ["pintura", "desenho", "lápis", "colorir", "arte"], faixas: ["crianca", "adolescente"], preco: 39, busca: "kit pintura infantil", link: "https://meli.la/17pbUW6" },
+    { id: "livroinfantil", titulo: "Bíblia infantil ilustrada + 365 histórias", palavras: ["bíblia", "historinha", "livro", "infantil"], faixas: ["crianca"], preco: 27, busca: "biblia infantil ilustrada", link: "https://meli.la/32vNsHo" },
+    { id: "pelucia", titulo: "Pelúcia de capivara", palavras: ["pelúcia", "ursinho", "boneco", "boneca"], faixas: ["crianca"], preco: 31, busca: "pelucia presente", link: "https://meli.la/1tkLCJN" },
+    { id: "luminaria", titulo: "Luminária LED recarregável", palavras: ["luminária", "luz", "leitura", "mesa", "quarto"], faixas: ["adolescente", "adulto", "60mais"], preco: 35, busca: "luminaria de mesa led", link: "https://meli.la/2ZNZkF7" },
+    { id: "carteira", titulo: "Carteira de couro legítimo", palavras: ["carteira", "couro"], faixas: ["adolescente", "adulto", "60mais"], preco: 42, busca: "carteira couro masculina", link: "https://meli.la/1Nic3xD" },
+    { id: "bolsa", titulo: "Kit 3 necessaires", palavras: ["bolsa", "necessaire", "nécessaire", "viagem"], faixas: ["adolescente", "adulto", "60mais"], preco: 28, busca: "necessaire feminina", link: "https://meli.la/1pwmLCG" },
   ];
 
   const sem = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");

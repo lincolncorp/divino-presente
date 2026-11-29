@@ -44,7 +44,7 @@ test("nenhum link leva nome, grupo ou dados pessoais", async ({ page }) => {
     for (const n of NOMES) expect(href).not.toContain(sem(n));
     expect(href).not.toContain("saude"); // pedido de oração
     expect(href).not.toContain("chinelo-36"); // tamanho
-    expect(href).toMatch(/^https:\/\/(lista\.mercadolivre\.com\.br|mercadolivre\.com|www\.mercadolivre\.com\.br|www\.amazon\.com\.br)\//);
+    expect(href).toMatch(/^https:\/\/(lista\.mercadolivre\.com\.br|mercadolivre\.com|www\.mercadolivre\.com\.br|www\.amazon\.com\.br|meli\.la)\//);
     if (href.includes("amazon.com.br")) expect(href).toMatch(/[?&]tag=divinopresent-20$/);   // comissão da Amazon
     expect(await a.getAttribute("rel")).toContain("noreferrer");
     expect(await a.getAttribute("referrerpolicy")).toBe("no-referrer");
@@ -58,7 +58,7 @@ test("palavra do pedido não traz item de outra faixa de idade", async ({ page }
     if ((await quemTirou(page, quem)) === "Ana") { // adulta; pediu "Kit de chás ou um livro de receitas"
       const texto = await page.locator(".sugestoes").innerText();
       expect(texto).not.toMatch(/infantil|Pelúcia|Blocos de montar/);
-      expect(texto).toMatch(/Kit de chás/);
+      expect(texto).toMatch(/de chás/);
       return;
     }
   }
