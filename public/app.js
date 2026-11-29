@@ -1,0 +1,475 @@
+// Divino Presente — interface
+(function () {
+  let api = null;
+  let usuario = null;
+  const estado = { revelado: {}, abaCorreio: "amigo" };
+
+  // Marca: presente com laço e uma estrela (Belém) no topo.
+  const MARCA = `<svg viewBox="0 0 120 120" aria-hidden="true" class="logo">
+    <defs><linearGradient id="lgCaixa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F07A5C"/><stop offset="1" stop-color="#D4573F"/></linearGradient></defs>
+    <path d="M60 6l4.2 9.8L74 20l-9.8 4.2L60 34l-4.2-9.8L46 20l9.8-4.2z" fill="#F2B33D"/>
+    <rect x="22" y="58" width="76" height="52" rx="14" fill="url(#lgCaixa)"/>
+    <rect x="16" y="44" width="88" height="22" rx="11" fill="#F07A5C"/>
+    <rect x="53" y="44" width="14" height="66" rx="4" fill="#F2B33D"/>
+    <path d="M60 46c-8-14-28-18-28-6 0 9 16 8 28 6zM60 46c8-14 28-18 28-6 0 9-16 8-28 6z" fill="none" stroke="#F2B33D" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  </svg>`;
+
+  // ---------- utilidades ----------
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nl = (s) => esc(s).replace(/\n/g, "<br>");
+  const base = () => location.href.split("#")[0].split("?")[0] + (api && api.demo && location.search.includes("demo") ? "?demo" : "");
+  const linkEvento = (id) => `${base()}#/e/${id}`;
+  const whats = (t) => `https://wa.me/?text=${encodeURIComponent(t)}`;
+  const fmtData = (d) => (d ? d.split("-").reverse().join("/") : "");
+
+  function diasAte(data) {
+    const [a, m, d] = data.split("-").map(Number);
+    const alvo = new Date(a, m - 1, d);
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    return Math.round((alvo - hoje) / 864e5);
+  }
+  function textoContagem(data) {
+    const n = diasAte(data);
+    if (n > 1) return `Faltam ${n} dias`;
+    if (n === 1) return "É amanhã!";
+    if (n === 0) return "É hoje! 🎉";
+    return "A revelação já aconteceu";
+  }
+  function versiculoDoDia() {
+    const V = window.VERSICULOS, hoje = new Date();
+    const dia = Math.floor((hoje - new Date(hoje.getFullYear(), 0, 0)) / 864e5);
+    return V[dia % V.length];
+  }
+  function versiculoPessoal(semente) {
+    let h = 0; for (const c of semente) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return window.VERSICULOS[h % window.VERSICULOS.length];
+  }
+  const blocoVersiculo = ([ref, txt]) => `<blockquote class="versiculo">“${esc(txt)}”<cite>${esc(ref)} · ARC</cite></blockquote>`;
+
+  function aviso(msg, tipo = "") {
+    const t = document.createElement("div");
+    t.className = "toast " + tipo; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.classList.add("sai"), 2600);
+    setTimeout(() => t.remove(), 3100);
+  }
+
+  function janela(html) {
+    return new Promise((ok) => {
+      const f = document.createElement("div");
+      f.className = "fundo";
+      f.innerHTML = `<div class="janela">${html}</div>`;
+      document.body.appendChild(f);
+      f.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-resp]");
+        if (b) { f.remove(); ok(b.dataset.resp); }
+      });
+    });
+  }
+  const confirmar = (msg, sim = "Confirmar") =>
+    janela(`<p>${msg}</p><div class="linha"><button class="btn secundario" data-resp="nao">Cancelar</button><button class="btn" data-resp="sim">${esc(sim)}</button></div>`).then((r) => r === "sim");
+
+  async function tentar(fn, botao) {
+    const txt = botao && botao.innerHTML;
+    if (botao) { botao.disabled = true; botao.innerHTML = "Aguarde…"; }
+    try { return await fn(); }
+    catch (e) { aviso(e.message || "Algo deu errado.", "erro"); return undefined; }
+    finally { if (botao && document.body.contains(botao)) { botao.disabled = false; botao.innerHTML = txt; } }
+  }
+
+  const app = () => $("#app");
+  const carregando = () => { app().innerHTML = `<div class="carregando"><div class="giro"></div></div>`; };
+
+  // ---------- roteamento ----------
+  // Normal: usa o #/ da URL. Na demonstração publicada, a rota fica em memória.
+  let rotaMem = "#/";
+  const memoria = () => !!window.ROTA_EM_MEMORIA;
+  const hashAtual = () => (memoria() ? rotaMem : location.hash);
+  function ir(h) {
+    if (memoria()) { rotaMem = h; render(); } else location.hash = h;
+  }
+  function rota() {
+    const h = hashAtual().replace(/^#\/?/, "").split("/");
+    if (h[0] === "e" && h[1] && h[2] === "acesso" && h[3]) return { tela: "acesso", id: h[1], token: h[3] };
+    if (h[0] === "e" && h[1]) return { tela: "evento", id: h[1] };
+    if (h[0] === "criar") return { tela: "criar" };
+    return { tela: "inicio" };
+  }
+
+  async function render() {
+    window.scrollTo(0, 0);
+    barraDemo();
+    app().onclick = null; app().onchange = null;
+    const r = rota();
+    if (!usuario) return telaLogin(r);
+    carregando();
+    if (r.tela === "criar") return telaCriar();
+    if (r.tela === "evento") return telaEvento(r.id);
+    if (r.tela === "acesso") return telaAcesso(r.id, r.token);
+    return telaInicio();
+  }
+
+  // ---------- telas ----------
+  function telaLogin(r) {
+    const convite = r.tela !== "inicio";
+    app().innerHTML = `
+      <section class="capa">
+        <div class="marca">${MARCA}</div><h1>Divino <span>Presente</span></h1>
+        <p class="subtitulo">Amigo secreto da família</p>
+        <p>${convite ? "Você foi convidado para um amigo secreto! Entre para participar." : "Sorteio justo, em segredo, com a Palavra de Deus abençoando cada presente."}</p>
+        <button class="btn grande google" id="entrar"><span class="g">G</span> Entrar com Google</button>
+        <p class="pequeno">Sem senha para decorar. Seu celular fica lembrado.</p>
+      </section>
+      ${convite ? "" : `<section class="cartao">
+        <h3>Como funciona</h3>
+        <ol class="passos">
+          <li>Crie o amigo secreto e mande o link no grupo do WhatsApp.</li>
+          <li>Cada pessoa entra pelo próprio celular e diz o que gostaria de ganhar.</li>
+          <li>O sorteio é feito em segredo: nem quem organizou sabe quem tirou quem.</li>
+        </ol>
+      </section>`}
+      ${blocoVersiculo(versiculoDoDia())}`;
+    $("#entrar").onclick = (e) => tentar(() => api.entrarGoogle(), e.currentTarget);
+  }
+
+  async function telaInicio() {
+    const r = await tentar(() => api.meusEventos());
+    const evs = (r && r.eventos) || [];
+    const primeiro = (usuario.nome || "").split(" ")[0];
+    app().innerHTML = `
+      <header class="topo"><h2>Olá${primeiro ? ", " + esc(primeiro) : ""}! 👋</h2></header>
+      <a class="btn grande" href="#/criar">➕ Criar amigo secreto</a>
+      <section class="cartao">
+        <h3>Meus amigos secretos</h3>
+        ${evs.length ? `<ul class="lista">${evs.map((e) => `<li><a href="#/e/${esc(e.id)}">🎄 ${esc(e.nome)}</a></li>`).join("")}</ul>`
+          : `<p class="suave">Você ainda não participa de nenhum. Crie um ou abra o link que mandaram no seu grupo.</p>`}
+      </section>
+      ${blocoVersiculo(versiculoDoDia())}
+      ${rodape()}`;
+    ligarRodape();
+  }
+
+  function telaCriar() {
+    const ano = new Date().getMonth() === 11 && new Date().getDate() > 24 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+    app().innerHTML = `
+      <header class="topo"><a href="#/" class="voltar">‹ Voltar</a><h2>Novo amigo secreto</h2></header>
+      <form class="cartao" id="f">
+        <label>Nome do amigo secreto<input name="nome" required maxlength="60" value="Amigo Secreto da Família ${ano}"></label>
+        <label>Seu nome (como a família te chama)<input name="meuNome" required maxlength="40" value="${esc((usuario.nome || "").split(" ")[0])}"></label>
+        <label>Data da revelação<input name="dataRevelacao" type="date" required value="${ano}-12-24"></label>
+        <label>Valor sugerido<input name="valor" maxlength="30" placeholder="ex.: até R$ 80"></label>
+        <button class="btn grande" type="submit">Criar e convidar</button>
+      </form>`;
+    $("#f").onsubmit = async (e) => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(e.target));
+      const r = await tentar(() => api.criarEvento(d), e.target.querySelector("button"));
+      if (r) ir(`#/e/${r.eventId}`);
+    };
+  }
+
+  async function telaAcesso(id, token) {
+    const r = await tentar(() => api.resgatarAcesso({ eventId: id, token }));
+    if (r) aviso(`Acesso recuperado, ${r.nome}! 🙌`);
+    ir(`#/e/${id}`);
+  }
+
+  async function telaEvento(id) {
+    const ev = await tentar(() => api.verEvento({ eventId: id }));
+    if (!ev) { app().innerHTML = `<section class="cartao"><p>Não foi possível abrir este amigo secreto.</p><a class="btn" href="#/">Voltar ao início</a></section>`; return; }
+
+    const cabecalho = `
+      <header class="topo"><a href="#/" class="voltar">‹ Início</a>
+        <h2>${esc(ev.nome)}</h2>
+        <div class="chips"><span>📅 ${fmtData(ev.dataRevelacao)}</span>${ev.valor ? `<span>💰 ${esc(ev.valor)}</span>` : ""}<span>👥 ${ev.total}</span></div>
+        <div class="contagem">${textoContagem(ev.dataRevelacao)}</div>
+      </header>`;
+
+    if (!ev.souParticipante) {
+      let corpo;
+      if (ev.acessoRemovido) corpo = `<section class="cartao alerta"><h3>Seu acesso foi reiniciado</h3><p>O organizador gerou um novo acesso para você. Peça a ele o link novo no privado.</p></section>`;
+      else if (ev.status !== "aberto") corpo = `<section class="cartao"><p>O sorteio deste grupo já foi feito, então não dá mais para entrar.</p></section>`;
+      else corpo = `
+        <form class="cartao" id="fEntrar">
+          <h3>Participar 🎉</h3>
+          <label>Seu nome (como a família te chama)<input name="nome" required maxlength="40" value="${esc((usuario.nome || "").split(" ")[0])}"></label>
+          <button class="btn grande" type="submit">Entrar no amigo secreto</button>
+        </form>`;
+      app().innerHTML = cabecalho + corpo + rodape();
+      const f = $("#fEntrar");
+      if (f) f.onsubmit = async (e) => {
+        e.preventDefault();
+        const r = await tentar(() => api.entrar({ eventId: id, nome: new FormData(f).get("nome") }), f.querySelector("button"));
+        if (r) { aviso("Você entrou! Agora conte o que gostaria de ganhar."); render(); }
+      };
+      ligarRodape();
+      return;
+    }
+
+    const partes = [cabecalho];
+    if (ev.eu.acessoReiniciado) partes.push(`
+      <section class="cartao alerta"><h3>⚠️ Seu acesso foi reiniciado pelo organizador</h3>
+      <p>Se foi você quem pediu, está tudo certo. Se não pediu, fale com o organizador.</p>
+      <button class="btn secundario" data-acao="vistoAviso">Entendi</button></section>`);
+
+    if (ev.status === "aberto") {
+      partes.push(cartaoConvite(ev), cartaoPerfil(ev), cartaoParticipantes(ev));
+      partes.push(ev.souOrganizador
+        ? `<section class="cartao destaque"><h3>Pronto para sortear?</h3>
+            <p>Espere todos entrarem. Depois do sorteio ninguém mais entra.</p>
+            <button class="btn grande" data-acao="sortear" ${ev.total < 3 ? "disabled" : ""}>🎲 Sortear agora</button>
+            ${ev.total < 3 ? `<p class="pequeno">São necessárias pelo menos 3 pessoas.</p>` : ""}</section>`
+        : `<section class="cartao"><p class="suave">⏳ Aguardando o organizador fazer o sorteio. Volte por este mesmo link depois.</p></section>`);
+    } else if (ev.status === "sorteado") {
+      partes.push(cartaoRevelacao(ev), cartaoDia(ev), cartaoCompra(ev), cartaoCorreio(), cartaoPerfil(ev));
+      if (ev.souOrganizador) partes.push(cartaoParticipantes(ev));
+    } else {
+      partes.push(`<section class="cartao"><p>Este amigo secreto foi encerrado. Os pares e mensagens já foram apagados. 🙏</p></section>`);
+    }
+    partes.push(rodape());
+    app().innerHTML = partes.join("");
+    ligarEvento(ev);
+    ligarRodape();
+    if (ev.status === "sorteado") carregarCorreio(ev.id);
+    if (ev.status === "sorteado" && estado.revelado[ev.id]) mostrarAmigo(ev);
+  }
+
+  // ---------- cartões ----------
+  function textoConvite(ev) {
+    const [ref, txt] = versiculoDoDia();
+    return `🎁 Vamos fazer o *${ev.nome}*!\n📅 Revelação: ${fmtData(ev.dataRevelacao)}${ev.valor ? `\n💰 Valor: ${ev.valor}` : ""}\n\nEntre pelo link, coloque seu nome e o que gostaria de ganhar:\n${linkEvento(ev.id)}\n\n📖 "${txt}" (${ref})`;
+  }
+  function textoDoDia(ev) {
+    const [ref, txt] = versiculoDoDia();
+    return `🎁 *${ev.nome}*\n⏳ ${textoContagem(ev.dataRevelacao)} para a revelação!\n\n📖 "${txt}" (${ref})\n\nJá comprou o presente? Mandou uma mensagem secreta? 👀\n${linkEvento(ev.id)}`;
+  }
+
+  const cartaoConvite = (ev) => `
+    <section class="cartao">
+      <h3>Convide a família</h3>
+      <p>Mande o link no grupo do WhatsApp. Cada pessoa entra pelo próprio celular.</p>
+      <a class="btn grande whats" target="_blank" rel="noopener" href="${whats(textoConvite(ev))}">💬 Enviar no WhatsApp</a>
+      <button class="btn secundario" data-acao="copiar" data-texto="${esc(linkEvento(ev.id))}">Copiar link</button>
+    </section>`;
+
+  const FAIXAS = [["", "Prefiro não dizer"], ["crianca", "Criança (até 12)"], ["adolescente", "Adolescente (13 a 17)"], ["adulto", "Adulto"], ["60mais", "60 anos ou mais"]];
+  const nomeFaixa = (v) => (FAIXAS.find(([k]) => k === v) || [, ""])[1];
+
+  const cartaoPerfil = (ev) => `
+    <form class="cartao" id="fPerfil">
+      <h3>${ev.status === "aberto" ? "O que você gostaria de ganhar?" : "Meus desejos e oração"}</h3>
+      <label>Lista de desejos <small>(só quem te tirar vai ver)</small>
+        <textarea name="desejos" rows="3" maxlength="600" placeholder="ex.: livro, manta, chocolate meio amargo…">${esc(ev.eu.desejos)}</textarea></label>
+      <details class="mais" ${ev.eu.faixa || ev.eu.tamanhos || ev.eu.evitar ? "open" : ""}>
+        <summary>Ajude quem te tirar <small>(opcional)</small></summary>
+        <label>Faixa de idade
+          <select name="faixa">${FAIXAS.map(([v, t]) => `<option value="${v}" ${ev.eu.faixa === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label>Tamanhos <small>(roupa, calçado…)</small>
+          <input name="tamanhos" maxlength="100" placeholder="ex.: camisa M, calçado 38" value="${esc(ev.eu.tamanhos)}"></label>
+        <label>Não gosto de / não posso
+          <input name="evitar" maxlength="200" placeholder="ex.: perfume, doces, chocolate" value="${esc(ev.eu.evitar)}"></label>
+      </details>
+      <label>🙏 Pedido de oração <small>(opcional — quem te tirar vai orar por você)</small>
+        <textarea name="oracao" rows="2" maxlength="400" placeholder="ex.: pela saúde da família">${esc(ev.eu.oracao)}</textarea></label>
+      <button class="btn" type="submit">Salvar</button>
+    </form>`;
+
+  const cartaoParticipantes = (ev) => `
+    <section class="cartao">
+      <h3>Quem já entrou (${ev.participantes.length})</h3>
+      ${ev.souOrganizador && ev.status === "sorteado" ? `<p class="progresso">🛍️ ${ev.compraram || 0} de ${ev.total} já compraram o presente</p>` : ""}
+      <ul class="pessoas">${ev.participantes.map((p) => `
+        <li><span>${esc(p.nome)}${p.id === ev.eu.id ? " <em>(você)</em>" : ""}${p.aguardandoAcesso ? ` <em class="aguardando">aguardando novo acesso</em>` : ""}</span>
+        ${ev.souOrganizador && p.id !== ev.eu.id ? `<button class="mini" data-acao="reenviar" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Reenviar acesso</button>` : ""}</li>`).join("")}
+      </ul>
+      ${ev.souOrganizador ? `<p class="pequeno">Use "Reenviar acesso" só se a pessoa perdeu o acesso. O acesso antigo dela para de funcionar e ela é avisada.</p>` : ""}
+    </section>`;
+
+  const cartaoRevelacao = (ev) => `
+    <section class="cartao revelacao" id="revelacao">
+      <div class="fechado">
+        <div class="marca pulsa">${MARCA}</div>
+        <p>O sorteio foi feito!</p>
+        <button class="btn grande" data-acao="revelar">Toque para ver quem você tirou</button>
+        <p class="pequeno">Confira se ninguém está olhando sua tela 😉</p>
+      </div>
+    </section>`;
+
+  const cartaoDia = (ev) => `
+    <section class="cartao">
+      <h3>📖 Versículo do dia</h3>
+      ${blocoVersiculo(versiculoDoDia())}
+      <a class="btn whats" target="_blank" rel="noopener" href="${whats(textoDoDia(ev))}">💬 Compartilhar no grupo</a>
+    </section>`;
+
+  const cartaoCompra = (ev) => `
+    <section class="cartao">
+      <label class="interruptor"><input type="checkbox" data-acao="comprei" ${ev.eu.comprou ? "checked" : ""}>
+        <span>🛍️ Já comprei o presente</span></label>
+      <p class="pequeno">O organizador vê só quantos já compraram, nunca quem.</p>
+    </section>`;
+
+  const cartaoCorreio = () => `
+    <section class="cartao" id="correio">
+      <h3>✉️ Correio secreto</h3>
+      <div class="abas">
+        <button data-aba="amigo" class="${estado.abaCorreio === "amigo" ? "ativa" : ""}">Com quem eu tirei</button>
+        <button data-aba="quemMeTirou" class="${estado.abaCorreio === "quemMeTirou" ? "ativa" : ""}">Com quem me tirou</button>
+      </div>
+      <p class="pequeno" id="dicaAba">${dicaAba()}</p>
+      <div class="mensagens" id="msgs"><div class="giro pequeno"></div></div>
+      <form id="fMsg" class="enviar">
+        <input name="texto" maxlength="500" placeholder="Escreva uma mensagem…" autocomplete="off">
+        <button class="btn" type="submit">Enviar</button>
+      </form>
+      <button class="mini" data-acao="atualizarCorreio">↻ Atualizar</button>
+    </section>`;
+
+  const dicaAba = () => estado.abaCorreio === "amigo"
+    ? "Pergunte o tamanho, a cor preferida… Seu amigo não sabe que é você."
+    : "Alguém tirou você e pode mandar perguntas aqui. Você não sabe quem é!";
+
+  async function carregarCorreio(id) {
+    const caixa = $("#msgs"); if (!caixa) return;
+    const r = await tentar(() => api.caixaPostal({ eventId: id }));
+    if (!r || !$("#msgs")) return;
+    const lista = estado.abaCorreio === "amigo" ? r.comAmigo : r.comQuemMeTirou;
+    const outro = estado.abaCorreio === "amigo" ? "Seu amigo" : "Anônimo 🤫";
+    $("#msgs").innerHTML = lista.length
+      ? lista.map((m) => `<div class="msg ${m.minha ? "minha" : ""}"><b>${m.minha ? "Você" : outro}</b>${nl(m.texto)}</div>`).join("")
+      : `<p class="suave">Nenhuma mensagem ainda.</p>`;
+    $("#msgs").scrollTop = 1e6;
+  }
+
+  async function mostrarAmigo(ev) {
+    const box = $("#revelacao"); if (!box) return;
+    const a = await tentar(() => api.meuAmigo({ eventId: ev.id }));
+    if (!a) return;
+    estado.revelado[ev.id] = true;
+    box.innerHTML = `
+      <div class="aberto">
+        <p class="suave">Você tirou</p>
+        <div class="nome-amigo">${esc(a.nome)}</div>
+        <div class="bloco"><h4>🎁 Gostaria de ganhar</h4><p>${a.desejos ? nl(a.desejos) : `<span class="suave">Ainda não escreveu. Pergunte pelo correio secreto!</span>`}</p>
+          ${a.faixa || a.tamanhos ? `<div class="etiquetas">${a.faixa ? `<span>👤 ${esc(nomeFaixa(a.faixa))}</span>` : ""}${a.tamanhos ? `<span>📏 ${esc(a.tamanhos)}</span>` : ""}</div>` : ""}</div>
+        ${a.evitar ? `<div class="bloco evitar"><h4>🚫 Evite</h4><p>${nl(a.evitar)}</p></div>` : ""}
+        ${a.oracao ? `<div class="bloco oracao"><h4>🙏 Ore por ${esc(a.nome)}</h4><p>${nl(a.oracao)}</p></div>` : ""}
+        ${blocoVersiculo(versiculoPessoal(ev.id + ev.eu.id))}
+        <button class="mini" data-acao="esconder">🙈 Esconder</button>
+      </div>`;
+  }
+
+  // ---------- ações do evento ----------
+  function ligarEvento(ev) {
+    const raiz = app();
+    raiz.onclick = async (e) => {
+      const b = e.target.closest("[data-acao],[data-aba]");
+      if (!b) return;
+      if (b.dataset.aba) {
+        estado.abaCorreio = b.dataset.aba;
+        raiz.querySelectorAll("[data-aba]").forEach((x) => x.classList.toggle("ativa", x === b));
+        $("#dicaAba").textContent = dicaAba();
+        $("#msgs").innerHTML = `<div class="giro pequeno"></div>`;
+        return carregarCorreio(ev.id);
+      }
+      const a = b.dataset.acao;
+      if (a === "copiar") {
+        try { await navigator.clipboard.writeText(b.dataset.texto); aviso("Link copiado!"); }
+        catch { await janela(`<p>Copie o link:</p><input class="copiavel" readonly value="${esc(b.dataset.texto)}"><div class="linha"><button class="btn" data-resp="sim">Ok</button></div>`); }
+      }
+      if (a === "sortear") {
+        const nomes = ev.participantes.map((p) => esc(p.nome)).join(", ");
+        if (!(await confirmar(`Sortear entre <b>${ev.total}</b> pessoas?<br><small>${nomes}</small><br><br>Depois disso ninguém mais entra.`, "Sortear"))) return;
+        const r = await tentar(() => api.sortear({ eventId: ev.id }), b);
+        if (r) { aviso("Sorteio feito! 🎉 Avise o grupo."); render(); }
+      }
+      if (a === "revelar") tentar(() => mostrarAmigo(ev), b);
+      if (a === "esconder") { estado.revelado[ev.id] = false; $("#revelacao").outerHTML = cartaoRevelacao(ev); }
+      if (a === "reenviar") {
+        if (!(await confirmar(`Gerar um novo acesso para <b>${esc(b.dataset.nome)}</b>?<br><br>O acesso atual dela para de funcionar e ela verá um aviso de que o acesso foi reiniciado.`, "Gerar novo acesso"))) return;
+        const r = await tentar(() => api.reenviarAcesso({ eventId: ev.id, participanteId: b.dataset.id }), b);
+        if (!r) return;
+        const link = `${linkEvento(ev.id)}/acesso/${r.token}`;
+        const msg = `Oi! Aqui está seu novo acesso ao *${ev.nome}* 🎁\nToque no link e entre com sua conta Google:\n${link}`;
+        const demoBtn = api.demo ? `<button class="btn secundario" data-resp="abrir">▶ Demo: abrir como a pessoa</button>` : "";
+        const resp = await janela(`<h3>Novo acesso de ${esc(b.dataset.nome)}</h3><p>Mande este link <b>no privado</b> para a pessoa. Ele só funciona uma vez.</p>
+          <input class="copiavel" readonly value="${esc(link)}">
+          <div class="linha"><a class="btn whats" target="_blank" rel="noopener" href="${whats(msg)}">💬 Mandar no WhatsApp</a><button class="btn secundario" data-resp="sim">Fechar</button></div>${demoBtn}`);
+        if (resp === "abrir") {
+          estado.revelado = {};
+          const destino = `#/e/${ev.id}/acesso/${r.token}`;
+          if (memoria()) { rotaMem = destino; api.trocarPessoa("u6"); }
+          else { api.trocarPessoa("u6"); location.hash = destino; }
+          return;
+        }
+        render();
+      }
+      if (a === "vistoAviso") { await tentar(() => api.avisoVisto({ eventId: ev.id })); b.closest(".cartao").remove(); }
+      if (a === "atualizarCorreio") { $("#msgs").innerHTML = `<div class="giro pequeno"></div>`; carregarCorreio(ev.id); }
+    };
+    raiz.onchange = async (e) => {
+      if (e.target.dataset.acao === "comprei") {
+        const r = await tentar(() => api.marcarCompra({ eventId: ev.id, comprou: e.target.checked }));
+        if (r) aviso(e.target.checked ? "Que bênção! 🎁" : "Desmarcado.");
+        else e.target.checked = !e.target.checked;
+      }
+    };
+    const fp = $("#fPerfil");
+    if (fp) fp.onsubmit = async (e) => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(fp));
+      const r = await tentar(() => api.salvarPerfil({ eventId: ev.id, ...d }), fp.querySelector("button"));
+      if (r) { Object.assign(ev.eu, d); aviso("Salvo! ✅"); }
+    };
+    const fm = $("#fMsg");
+    if (fm) fm.onsubmit = async (e) => {
+      e.preventDefault();
+      const inp = fm.querySelector("input"); const t = inp.value.trim(); if (!t) return;
+      const r = await tentar(() => api.enviarMensagem({ eventId: ev.id, para: estado.abaCorreio, texto: t }), fm.querySelector("button"));
+      if (r) { inp.value = ""; carregarCorreio(ev.id); }
+    };
+  }
+
+  // ---------- rodapé e demo ----------
+  const rodape = () => `<footer class="rodape"><button class="mini" data-sair>Sair</button><p>Feito com 💛 para abençoar famílias</p></footer>`;
+  function ligarRodape() {
+    const s = $("[data-sair]");
+    if (s) s.addEventListener("click", async (e) => { e.stopPropagation(); await api.sair(); ir("#/"); });
+  }
+
+  function barraDemo() {
+    let b = $("#barraDemo");
+    if (!api.demo) { if (b) b.remove(); return; }
+    if (!b) {
+      b = document.createElement("div"); b.id = "barraDemo";
+      document.body.prepend(b);
+    }
+    const atual = api.pessoaAtual();
+    b.innerHTML = `<b>Demonstração</b> · ver como:
+      <select id="trocaPessoa">${api.pessoas.map((p) => `<option value="${p.uid}" ${p.uid === atual ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select>
+      <button id="reiniciaDemo" title="Recomeçar a demonstração">↺</button>`;
+    $("#trocaPessoa").onchange = (e) => { estado.revelado = {}; api.trocarPessoa(e.target.value); };
+    $("#reiniciaDemo").onclick = async () => {
+      if (await confirmar("Recomeçar a demonstração do zero?", "Recomeçar")) { estado.revelado = {}; api.reiniciarDemo(); ir("#/e/demo1"); }
+    };
+  }
+
+  window.App = {
+    start(a) {
+      api = a;
+      api.aoMudarLogin((u) => { usuario = u; render(); });
+      window.addEventListener("hashchange", () => { if (!memoria()) render(); });
+      document.addEventListener("click", (e) => {
+        const a = memoria() && e.target.closest('a[href^="#/"]');
+        if (a) { e.preventDefault(); ir(a.getAttribute("href")); }
+      });
+      if (api.demo && !hashAtual().startsWith("#/e/")) {
+        if (memoria()) rotaMem = "#/e/demo1"; else location.hash = "#/e/demo1";
+      }
+      if ("serviceWorker" in navigator && !api.demo && location.protocol === "https:") {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      }
+    },
+  };
+})();
