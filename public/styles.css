@@ -296,3 +296,13 @@ select { max-width: 100%; }
 .ajuda-texto h3 { margin-bottom: 6px; }
 .ajuda-item { margin: 12px 0; padding: 12px 14px; border-radius: var(--raio-8); background: var(--neutro-100); }
 .ajuda-item p { margin: 4px 0 0; font-size: var(--fs-16); }
+
+/* Confirmação de entrada no sorteio */
+.boas-vindas { text-align: center; }
+.boas-vindas .bv-icone { font-size: 56px; line-height: 1; margin-bottom: 8px; }
+.boas-vindas h3 { font-size: 24px; line-height: 1.25; color: var(--salvia); }
+.boas-vindas .bv-grupo { display: inline-block; margin: 4px 0 12px; padding: 6px 14px; border-radius: 999px; background: var(--salvia-suave); font-weight: 700; }
+.boas-vindas p { text-align: left; }
+.cartao.confirmado { background: var(--salvia-suave); border: 2px solid var(--salvia); }
+.cartao.confirmado h3 { color: var(--salvia); font-size: 22px; }
+.cartao.realce { border: 2px solid var(--mel, #F2B33D); }

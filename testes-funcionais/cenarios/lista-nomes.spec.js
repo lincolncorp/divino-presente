@@ -30,7 +30,13 @@ test("quem abre o link acha o nome e toca em 'Sou eu' (sem senha)", async ({ pag
   await semCampoDeSenha(page);
   await page.getByRole("button", { name: /Sou eu: Tia Rosa/ }).click();
   await page.locator("[data-resp=sim]").click();
-  await expect(page.locator(".toast", { hasText: "Bem-vindo(a), Tia Rosa" })).toBeVisible();
+  // confirmação bem visível de que entrou no sorteio
+  const bv = page.locator(".boas-vindas");
+  await expect(bv).toContainText("Você entrou no sorteio");
+  await expect(bv).toContainText("Tia Rosa");
+  await bv.getByRole("button", { name: /Contar o que eu gostaria de ganhar/ }).click();
+  await expect(page.locator("#estouDentro")).toContainText("Você está participando");
+  await expect(page.locator("#estouDentro")).toContainText("Tia Rosa");
   await expect(page.getByRole("heading", { name: /O que você gostaria de ganhar/ })).toBeVisible();
   await expect(page.locator(".pessoas").last()).toContainText("Tia Rosa (você)");
   // o nome sai da lista de quem ainda não se identificou
@@ -47,6 +53,8 @@ test("não achou o nome: entra informando o próprio nome", async ({ page }) => 
   await expect(page.getByRole("heading", { name: /Não achou seu nome/ })).toBeVisible();
   await page.getByLabel(/Seu nome/).fill("Cunhada Bia");
   await page.getByRole("button", { name: /Entrar com este nome/ }).click();
+  await expect(page.locator(".boas-vindas")).toContainText("Cunhada Bia");
+  await page.locator(".boas-vindas [data-resp=sim]").click();
   await expect(page.locator(".pessoas").last()).toContainText("Cunhada Bia (você)");
   await expect(page.locator(".pessoas").last()).toContainText("Tia Rosa");
 });
@@ -58,6 +66,7 @@ test("organizador desfaz vínculo errado e adiciona mais nomes", async ({ page }
   await page.goto(link);
   await page.getByRole("button", { name: /Sou eu: Tia Rosa/ }).click();
   await page.locator("[data-resp=sim]").click();
+  await page.locator(".boas-vindas [data-resp=sim]").click();
   await serPessoa(page, "organizador");
   await page.goto(link);
   await page.locator('[data-acao=removerPessoa][data-nome="Tia Rosa"]').click();
@@ -75,10 +84,12 @@ test("quando todos se identificam, o sorteio libera", async ({ page }) => {
   await page.goto(link);
   await page.getByRole("button", { name: /Sou eu: Tia Rosa/ }).click();
   await page.locator("[data-resp=sim]").click();
+  await page.locator(".boas-vindas [data-resp=sim]").click();
   await serPessoa(page, "tio");
   await page.goto(link);
   await page.getByRole("button", { name: /Sou eu: Tio Beto/ }).click();
   await page.locator("[data-resp=sim]").click();
+  await page.locator(".boas-vindas [data-resp=sim]").click();
   await serPessoa(page, "organizador");
   await page.goto(link);
   await expect(page.locator(".aviso-pendente")).toHaveCount(0);

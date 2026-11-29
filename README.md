@@ -62,6 +62,7 @@ Tudo de um grupo (participantes, nomes da lista, desejos, crianças, pares, corr
 
 - **Cadastro pelo organizador:** ao criar o grupo, ou depois no cartão "Cadastrar nomes na lista", o organizador escreve os nomes, um por linha.
 - **Quem abre o link:** entra com o Google, vê **"Ache seu nome na lista"** e toca em **"Sou eu: Tio João"**. Se não achar o nome, entra informando como a família o chama.
+- **Confirmação de entrada:** ao entrar, a pessoa vê uma tela grande "🎉 Pronto, Tia Rosa! Você entrou no sorteio" com o nome do grupo, e o app já a leva para a lista de desejos. Até o sorteio, o grupo mostra no topo o cartão verde "✅ Você está participando!" com o nome dela.
 - **Acompanhamento:** o organizador vê quem ainda não se identificou e o e-mail de quem já entrou. O e-mail é visível só para ele.
 - **Ajuda:** o organizador tem o botão **"❓ Como funciona"**, com os dois jeitos de cadastrar, as crianças, o sorteio e as correções. Quem está chegando tem o botão **"❓ Como participar"**: como achar o nome, preencher os desejos, cadastrar os filhos (sem duplicar um nome que já está na lista) e o que fazer depois do sorteio.
 - **Correções:** o organizador pode **remover** alguém da lista, o que também desfaz quem tocou no nome errado.

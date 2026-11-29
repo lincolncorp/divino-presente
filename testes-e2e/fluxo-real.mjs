@@ -70,6 +70,9 @@ const conv = [];
   ok(await p.getByRole("button", { name: /Sou eu: Vó Maria/ }).isVisible(), "Vó vê 'Sou eu: Vó Maria'");
   ok(await p.locator('input[type="password"]').count() === 0, "nenhum campo de senha");
   await p.getByRole("button", { name: /Sou eu: Vó Maria/ }).click(); await p.locator("[data-resp=sim]").click(); await p.waitForTimeout(2000);
+  ok(/Você entrou no sorteio/.test(await p.locator(".boas-vindas").innerText().catch(() => "")), "Vó vê 'Você entrou no sorteio'");
+  await p.locator(".boas-vindas [data-resp=sim]").click(); await p.waitForTimeout(800);
+  ok(await p.locator("#estouDentro").isVisible(), "Vó vê o cartão 'Você está participando'");
   ok(await p.getByRole("heading", { name: /O que você gostaria/ }).isVisible(), "Vó se vinculou ao próprio nome (" + (await textoToast(p)) + ")");
   conv.push(p);
 }
@@ -81,6 +84,8 @@ const conv = [];
   ok(ver, "Tio João vê como entrar (lista vazia → formulário)");
   await p.getByLabel(/Seu nome/).fill("Tio João");
   await p.getByRole("button", { name: /Entrar no amigo secreto|Entrar com este nome/ }).click(); await p.waitForTimeout(1500);
+  ok(/Você entrou no sorteio/.test(await p.locator(".boas-vindas").innerText().catch(() => "")), "Tio vê 'Você entrou no sorteio'");
+  await p.locator(".boas-vindas [data-resp=sim]").click(); await p.waitForTimeout(800);
   ok(await p.getByRole("heading", { name: /O que você gostaria/ }).isVisible(), "Tio João entrou");
   conv.push(p);
 }
@@ -131,6 +136,7 @@ for (const [email, nome] of [["c1@x.com", "Colega Ana"], ["c2@x.com", "Colega Be
   await p.goto(linkB); await p.reload(); await p.waitForTimeout(2000);
   await p.getByLabel(/Seu nome/).fill(nome);
   await p.getByRole("button", { name: /Entrar/ }).click(); await p.waitForTimeout(1500);
+  await p.locator(".boas-vindas [data-resp=sim]").click(); await p.waitForTimeout(500);
   colegas.push(p);
 }
 await org.goto(linkB); await org.reload(); await org.waitForTimeout(2500);

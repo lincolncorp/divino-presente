@@ -32,6 +32,9 @@ test.describe("Link de convite recebido", () => {
     await semCampoDeSenha(page);
     await page.getByLabel(/Seu nome/).fill("Tia Rosa");
     await page.getByRole("button", { name: /Entrar no amigo secreto/ }).click();
+    await expect(page.locator(".boas-vindas")).toContainText("Você entrou no sorteio");
+    await page.locator(".boas-vindas [data-resp=sim]").click();
+    await expect(page.locator("#estouDentro")).toBeVisible();
     await expect(page.getByRole("heading", { name: /O que você gostaria de ganhar/ })).toBeVisible();
     await expect(page.locator(".pessoas")).toContainText("Tia Rosa");
   });

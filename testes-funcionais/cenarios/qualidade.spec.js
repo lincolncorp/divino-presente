@@ -37,6 +37,7 @@ test("texto do app escapado: nome com HTML não vira código", async ({ page }) 
   await serPessoa(page, "visitante");
   await page.getByLabel(/Seu nome/).fill('<img src=x onerror="window.__xss=1">Zé');
   await page.getByRole("button", { name: /Entrar no amigo secreto/ }).click();
+  await page.locator(".boas-vindas [data-resp=sim]").click();
   await expect(page.locator(".pessoas")).toContainText("Zé");
   expect(await page.evaluate(() => window.__xss)).toBeUndefined();
 });

@@ -35,6 +35,7 @@ test("dois grupos do mesmo organizador: nada passa de um para o outro", async ({
   await page.goto(linkB);
   await page.getByLabel(/Seu nome/).fill("Colega Ana");
   await page.getByRole("button", { name: /Entrar/ }).click();
+  await page.locator(".boas-vindas [data-resp=sim]").click();
   await expect(page.locator(".pessoas").last()).toContainText("Colega Ana (você)");
   await expect(page.locator(".pessoas").last()).not.toContainText("Vó Maria");
   await serPessoa(page, "organizador");
@@ -46,6 +47,7 @@ test("dois grupos do mesmo organizador: nada passa de um para o outro", async ({
   await page.goto(linkB);
   await page.getByLabel(/Seu nome/).fill("Colega Beto");
   await page.getByRole("button", { name: /Entrar/ }).click();
+  await page.locator(".boas-vindas [data-resp=sim]").click();
   await serPessoa(page, "organizador");
   await page.goto(linkB);
   await page.locator(".persona-op", { hasText: "Eu (" }).click();

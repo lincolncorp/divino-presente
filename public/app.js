@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202611291332";
+  const VERSAO = "202611291539";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -111,6 +111,17 @@
     </div>`;
   const mostrarAjuda = (tipo) => janela(tipo === "participante" ? TEXTO_AJUDA_PARTICIPANTE : TEXTO_AJUDA);
   const botaoAjudaParticipante = `<button class="btn secundario btn-ajuda" type="button" data-ajuda="participante">❓ Como participar</button>`;
+
+  // Confirmação bem visível de que a pessoa entrou no sorteio
+  const boasVindas = (nomeGrupo, nome) => janela(`
+    <div class="boas-vindas">
+      <div class="bv-icone">🎉</div>
+      <h3>Pronto, ${esc(nome)}!<br>Você entrou no sorteio</h3>
+      <p class="bv-grupo">${esc(nomeGrupo)}</p>
+      <p>Agora é só esperar o organizador sortear. Depois, abra este mesmo link para ver quem você tirou.</p>
+      <p><b>Enquanto isso:</b> conte o que você gostaria de ganhar. Só quem tirar você vai ver.</p>
+      <div class="linha"><button class="btn grande" data-resp="sim">Contar o que eu gostaria de ganhar</button></div>
+    </div>`);
 
   const confirmar = (msg, sim = "Confirmar") =>
     janela(`<p>${msg}</p><div class="linha"><button class="btn secundario" data-resp="nao">Cancelar</button><button class="btn" data-resp="sim">${esc(sim)}</button></div>`).then((r) => r === "sim");
@@ -309,13 +320,13 @@
         const b = ev2.target.closest("[data-acao=souEu]"); if (!b) return;
         if (!(await confirmar(`Você é <b>${esc(b.dataset.nome)}</b>?`, "Sim, sou eu"))) return;
         const r = await tentar(() => api.vincular({ eventId: id, vagaId: b.dataset.id }), b);
-        if (r) { aviso(`Bem-vindo(a), ${r.nome}! Agora conte o que gostaria de ganhar.`); render(); }
+        if (r) { await boasVindas(ev.nome, r.nome); estado.focarDesejos = true; render(); }
       };
       const f = $("#fEntrar");
       if (f) f.onsubmit = async (e) => {
         e.preventDefault();
         const r = await tentar(() => api.entrar({ eventId: id, nome: new FormData(f).get("nome") }), f.querySelector("button"));
-        if (r) { aviso("Você entrou! Agora conte o que gostaria de ganhar."); render(); }
+        if (r) { await boasVindas(ev.nome, r.nome || new FormData(f).get("nome")); estado.focarDesejos = true; render(); }
       };
       ligarRodape();
       return;
@@ -333,6 +344,12 @@
       <button class="btn secundario" data-acao="vistoAviso">Entendi</button></section>`);
 
     if (ev.status === "aberto") {
+      if (!ev.souOrganizador) partes.push(`
+        <section class="cartao confirmado" id="estouDentro">
+          <h3>✅ Você está participando!</h3>
+          <p>Seu nome no sorteio: <b>${esc(ev.eu.nome)}</b></p>
+          <p class="pequeno">Assim que o organizador sortear, abra este link para ver quem você tirou.</p>
+        </section>`);
       partes.push(cartaoConvite(ev), cartaoPerfil(ev), cartaoDependentes(ev), cartaoParticipantes(ev));
       if (ev.souOrganizador && api.adicionarNomes) partes.push(`
         <form class="cartao" id="fNomes">
@@ -363,6 +380,11 @@
     }
     partes.push(rodape());
     app().innerHTML = partes.join("");
+    if (estado.focarDesejos) {
+      estado.focarDesejos = false;
+      const alvo = $("#fPerfil");
+      if (alvo) { alvo.classList.add("realce"); alvo.scrollIntoView({ block: "start" }); }
+    }
     ligarEvento(ev);
     ligarRodape();
     if (ev.status === "sorteado") carregarCorreio(ev.id, ev.atual.id);
