@@ -8,7 +8,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, getDocs, setDoc, collection, writeBatch,
-  serverTimestamp, query, orderBy, arrayUnion, deleteDoc, updateDoc,
+  serverTimestamp, query, orderBy, arrayUnion, arrayRemove, deleteDoc, updateDoc,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const FAIXAS = ["", "crianca", "adolescente", "adulto", "60mais"];
@@ -78,7 +78,7 @@ export function criarApi(config) {
 
   const api = {
     demo: false,
-    usuario: () => auth.currentUser && { uid: auth.currentUser.uid, nome: auth.currentUser.displayName || "" },
+    usuario: () => auth.currentUser && { uid: auth.currentUser.uid, nome: auth.currentUser.displayName || "", email: auth.currentUser.email || "" },
     aoMudarLogin: (cb) => onAuthStateChanged(auth, (u) => {
       // guarda nome e e-mail da conta Google no documento privado da pessoa (só ela lê)
       if (u) setDoc(doc(db, "usuarios", u.uid), { email: u.email || "", nome: u.displayName || "", ultimoAcesso: serverTimestamp() }, { merge: true }).catch(() => {});
@@ -228,9 +228,42 @@ export function criarApi(config) {
       return { comAmigo: await ler(par.data().recebe, "quemTirou"), comQuemMeTirou: await ler(uid(), "amigo") };
     }),
 
+    // Lista os grupos da pessoa com data e situação; grupos excluídos somem da lista.
     meusEventos: proteger(async () => {
-      const u = await getDoc(doc(db, "usuarios", uid()));
-      return { eventos: u.exists() ? u.data().eventos || [] : [] };
+      const uref = doc(db, "usuarios", uid());
+      const u = await getDoc(uref);
+      const lista = u.exists() ? u.data().eventos || [] : [];
+      const vistos = new Set(), saida = [], remover = [];
+      for (const item of lista) {
+        if (vistos.has(item.id)) continue; vistos.add(item.id);
+        const e = await getDoc(evRef(item.id)).catch(() => null);
+        if (!e || !e.exists() || e.data().status === "cancelado") { remover.push(item); continue; }
+        const d = e.data();
+        saida.push({ id: item.id, nome: d.nome, valor: d.valor, dataRevelacao: d.dataRevelacao, status: d.status, souOrganizador: d.organizadorUid === uid() });
+      }
+      if (remover.length) await updateDoc(uref, { eventos: arrayRemove(...remover) }).catch(() => {});
+      saida.sort((a, b) => (a.dataRevelacao || "").localeCompare(b.dataRevelacao || ""));
+      return { eventos: saida };
+    }),
+
+    // Organizador exclui o grupo: ele para de funcionar para todos.
+    excluirEvento: proteger(async ({ eventId }) => {
+      const e = await carregar(eventId);
+      if (e.organizadorUid !== uid()) throw new Error("Só o organizador pode excluir o grupo.");
+      await updateDoc(evRef(eventId), { status: "cancelado", canceladoEm: serverTimestamp() });
+      await updateDoc(doc(db, "usuarios", uid()), { eventos: arrayRemove({ id: eventId, nome: e.nome }) }).catch(() => {});
+      return { ok: true };
+    }),
+
+    // Participante sai antes do sorteio: apaga a própria ficha e os próprios desejos.
+    sairEvento: proteger(async ({ eventId }) => {
+      const e = await carregar(eventId);
+      if (e.organizadorUid === uid()) throw new Error("O organizador não pode sair; se quiser, exclua o grupo.");
+      if (e.status !== "aberto") throw new Error("Depois do sorteio não dá mais para sair.");
+      await deleteDoc(sub(eventId, "perfis", uid())).catch(() => {});
+      await deleteDoc(sub(eventId, "participantes", uid()));
+      await updateDoc(doc(db, "usuarios", uid()), { eventos: arrayRemove({ id: eventId, nome: e.nome }) }).catch(() => {});
+      return { ok: true };
     }),
   };
   return api;

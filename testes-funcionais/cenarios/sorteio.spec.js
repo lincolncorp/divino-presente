@@ -28,7 +28,7 @@ test("não dá para sortear com menos de 3 pessoas", async ({ page }) => {
   await abrirDemo(page);
   await serPessoa(page, "organizador");
   await page.getByRole("link", { name: /Início/ }).click();
-  await page.getByRole("link", { name: /Criar amigo secreto/ }).click();
+  await page.getByRole("link", { name: /Criar (outro )?amigo secreto/ }).click();
   await page.getByRole("button", { name: /Criar e convidar/ }).click();
   await expect(page.getByRole("button", { name: /Sortear agora/ })).toBeDisabled();
 });
@@ -45,8 +45,8 @@ test("desejos, faixa, roupa, calçado, outros tamanhos e 'evite' chegam a quem t
   await serPessoa(page, "vo");
   await page.getByLabel(/Lista de desejos/).fill("Uma manta azul");
   await expect(page.locator("fieldset.ajuda")).toBeVisible(); // sempre aberto
-  await page.getByLabel(/Tamanho de roupa/).selectOption("GG");
-  await page.getByLabel(/Número do calçado/).selectOption("37");
+  await page.getByLabel(/Roupa/).selectOption("GG");
+  await page.getByLabel(/Calçado/).selectOption("37");
   await page.getByLabel(/Outros tamanhos/).fill("anel 16");
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.locator(".toast", { hasText: /salvas/ })).toBeVisible();

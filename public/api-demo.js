@@ -65,7 +65,7 @@
   }
   function usuario() {
     const u = uid();
-    return u ? { uid: u, nome: PESSOAS.find((p) => p.uid === u).nome } : null;
+    return u ? { uid: u, nome: PESSOAS.find((p) => p.uid === u).nome, email: "demo+" + u + "@exemplo.com" } : null;
   }
   function avisar() { ouvintes.forEach((cb) => cb(usuario())); }
 
@@ -170,7 +170,22 @@
     avisoVisto(u, d) { exigirEu(ev(d.eventId), u).acessoReiniciado = false; return { ok: true }; },
     meusEventos(u) {
       const ids = [...new Set(ler().usuarios[u] || [])];
-      return { eventos: ids.filter((id) => ler().eventos[id] && eu(ler().eventos[id], u)).map((id) => ({ id, nome: ler().eventos[id].nome })) };
+      return { eventos: ids.filter((id) => { const e = ler().eventos[id]; return e && e.status !== "cancelado" && eu(e, u); })
+        .map((id) => { const e = ler().eventos[id]; return { id, nome: e.nome, valor: e.valor, dataRevelacao: e.dataRevelacao, status: e.status, souOrganizador: e.organizadorUid === u }; }) };
+    },
+    excluirEvento(u, d) {
+      const e = ev(d.eventId);
+      if (e.organizadorUid !== u) erro("Só o organizador pode excluir o grupo.");
+      e.status = "cancelado";
+      return { ok: true };
+    },
+    sairEvento(u, d) {
+      const e = ev(d.eventId), me = exigirEu(e, u);
+      if (e.organizadorUid === u) erro("O organizador não pode sair; se quiser, exclua o grupo.");
+      if (e.status !== "aberto") erro("Depois do sorteio não dá mais para sair.");
+      e.participantes = e.participantes.filter((p) => p !== me);
+      ler().usuarios[u] = (ler().usuarios[u] || []).filter((x) => x !== d.eventId);
+      return { ok: true };
     },
   };
 

@@ -83,5 +83,18 @@ await t("e-mail falso", assertFails(dbm("a", "a@x.com").collection("usuarios").d
 await t("lê o próprio", assertSucceeds(dbm("a", "a@x.com").collection("usuarios").doc("a").get()));
 await t("lê e-mail de outro", assertFails(dbm("b", "b@x.com").collection("usuarios").doc("a").get()));
 await t("org lê e-mail de outro", assertFails(dbm("org", "o@x.com").collection("usuarios").doc("a").get()));
+// sair e excluir grupo
+{ const d = db("org2"); const b = d.batch(); const e2 = d.collection("eventos").doc("ev2");
+  b.set(e2, { nome: "G2", valor: "", dataRevelacao: "2026-12-24", organizadorUid: "org2", status: "aberto", rodada: 0 });
+  b.set(e2.collection("participantes").doc("org2"), { nome: "O", entrouEm: 1 }); await b.commit(); }
+const ev2 = (u) => db(u).collection("eventos").doc("ev2");
+await t("x entra no ev2", assertSucceeds(ev2("x").collection("participantes").doc("x").set({ nome: "x", entrouEm: 2 })));
+await t("x sai do ev2 antes do sorteio", assertSucceeds(ev2("x").collection("participantes").doc("x").delete()));
+await t("y tira outra pessoa do grupo", assertFails(ev2("y").collection("participantes").doc("org2").delete()));
+await t("organizador não sai (só exclui)", assertFails(ev2("org2").collection("participantes").doc("org2").delete()));
+await t("participante exclui o grupo", assertFails(ev2("x").update({ status: "cancelado", canceladoEm: 1 })));
+await t("organizador exclui o grupo", assertSucceeds(ev2("org2").update({ status: "cancelado", canceladoEm: 1 })));
+await t("entrar em grupo excluído", assertFails(ev2("z").collection("participantes").doc("z").set({ nome: "z", entrouEm: 3 })));
+await t("reabrir grupo excluído", assertFails(ev2("org2").update({ status: "aberto" })));
 console.log(`OK: ${ok}  FALHAS: ${falhas.length}`); falhas.forEach((f) => console.log(" ✗ " + f));
 await env.cleanup(); process.exit(falhas.length ? 1 : 0);

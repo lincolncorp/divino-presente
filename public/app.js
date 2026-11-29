@@ -139,20 +139,55 @@
     $("#entrar").onclick = (e) => tentar(() => api.entrarGoogle(), e.currentTarget);
   }
 
+  const STATUS = { aberto: "Aguardando sorteio", sorteado: "Sorteio feito", arquivado: "Encerrado" };
+
   async function telaInicio() {
     const r = await tentar(() => api.meusEventos());
     const evs = (r && r.eventos) || [];
     const primeiro = (usuario.nome || "").split(" ")[0];
+    const cartaoGrupo = (e) => `
+      <article class="grupo" data-id="${esc(e.id)}">
+        <a class="grupo-abrir" href="#/e/${esc(e.id)}">
+          <span class="grupo-nome">${esc(e.nome)}</span>
+          <span class="grupo-info">${e.dataRevelacao ? "📅 " + fmtData(e.dataRevelacao) + " · " : ""}${STATUS[e.status] || ""}${e.souOrganizador ? " · você organiza" : ""}</span>
+        </a>
+        <div class="grupo-acoes">
+          <a class="btn pequeno-btn" href="#/e/${esc(e.id)}">Abrir</a>
+          ${e.status === "aberto" ? `<a class="btn secundario pequeno-btn whats-txt" target="_blank" rel="noopener" href="${whats(textoConvite(e))}">Convidar</a>` : ""}
+          ${e.souOrganizador
+            ? `<button class="mini perigo" data-acao="excluirGrupo" data-id="${esc(e.id)}" data-nome="${esc(e.nome)}">Excluir</button>`
+            : e.status === "aberto" ? `<button class="mini perigo" data-acao="sairGrupo" data-id="${esc(e.id)}" data-nome="${esc(e.nome)}">Sair</button>` : ""}
+        </div>
+      </article>`;
     app().innerHTML = `
-      <header class="topo"><h2>Olá${primeiro ? ", " + esc(primeiro) : ""}! 👋</h2></header>
-      <a class="btn grande" href="#/criar">➕ Criar amigo secreto</a>
-      <section class="cartao">
-        <h3>Meus amigos secretos</h3>
-        ${evs.length ? `<ul class="lista">${evs.map((e) => `<li><a href="#/e/${esc(e.id)}">🎄 ${esc(e.nome)}</a></li>`).join("")}</ul>`
-          : `<p class="suave">Você ainda não participa de nenhum. Crie um ou abra o link que mandaram no seu grupo.</p>`}
-      </section>
+      <header class="topo"><h2>Olá${primeiro ? ", " + esc(primeiro) : ""}! 👋</h2>
+        <p class="suave conta">Conectado como <b>${esc(usuario.email || usuario.nome || "")}</b></p></header>
+      ${evs.length ? `
+        <section class="cartao">
+          <h3>Meus amigos secretos (${evs.length})</h3>
+          ${evs.map(cartaoGrupo).join("")}
+        </section>
+        <a class="btn secundario" href="#/criar">➕ Criar outro amigo secreto</a>`
+      : `
+        <section class="cartao">
+          <h3>Você ainda não participa de nenhum</h3>
+          <p class="suave">Crie um agora ou abra o link que mandaram no grupo da família.</p>
+          <a class="btn grande" href="#/criar">➕ Criar amigo secreto</a>
+        </section>`}
       ${blocoVersiculo(versiculoDoDia())}
       ${rodape()}`;
+    app().onclick = async (ev) => {
+      const b = ev.target.closest("[data-acao]"); if (!b) return;
+      const { id, nome } = b.dataset;
+      if (b.dataset.acao === "excluirGrupo") {
+        if (!(await confirmar(`Excluir <b>${esc(nome)}</b>?<br><br>O grupo deixa de funcionar para todos os participantes, inclusive o sorteio e as mensagens. Isso não pode ser desfeito.`, "Excluir grupo"))) return;
+        if (await tentar(() => api.excluirEvento({ eventId: id }), b)) { aviso("Grupo excluído."); render(); }
+      }
+      if (b.dataset.acao === "sairGrupo") {
+        if (!(await confirmar(`Sair de <b>${esc(nome)}</b>?<br><br>Seu nome e sua lista de desejos saem do grupo.`, "Sair do grupo"))) return;
+        if (await tentar(() => api.sairEvento({ eventId: id }), b)) { aviso("Você saiu do grupo."); render(); }
+      }
+    };
     ligarRodape();
   }
 
@@ -194,7 +229,8 @@
 
     if (!ev.souParticipante) {
       let corpo;
-      if (ev.acessoRemovido) corpo = `<section class="cartao alerta"><h3>Seu acesso foi reiniciado</h3><p>O organizador gerou um novo acesso para você. Peça a ele o link novo no privado.</p></section>`;
+      if (ev.status === "cancelado") corpo = `<section class="cartao alerta"><h3>Este amigo secreto foi excluído</h3><p>O organizador excluiu este grupo. Se foi engano, peça um link novo.</p><a class="btn" href="#/">Ir para o início</a></section>`;
+      else if (ev.acessoRemovido) corpo = `<section class="cartao alerta"><h3>Seu acesso foi reiniciado</h3><p>O organizador gerou um novo acesso para você. Peça a ele o link novo no privado.</p></section>`;
       else if (ev.status !== "aberto") corpo = `<section class="cartao"><p>O sorteio deste grupo já foi feito, então não dá mais para entrar.</p></section>`;
       else corpo = `
         <form class="cartao" id="fEntrar">
@@ -287,9 +323,9 @@
         <label>Faixa de idade
           <select name="faixa">${FAIXAS.map(([v, t]) => `<option value="${v}" ${ev.eu.faixa === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <div class="duas-colunas">
-          <label>👕 Tamanho de roupa
+          <label>👕 Roupa
             <select name="roupa">${opcoesRoupa(ev.eu.roupa)}</select></label>
-          <label>👟 Número do calçado
+          <label>👟 Calçado (nº)
             <select name="calcado">${opcoesCalcado(ev.eu.calcado)}</select></label>
         </div>
         <label>Outros tamanhos <small>(anel, calça, sutiã…)</small>

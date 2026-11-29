@@ -254,6 +254,18 @@ details.mais summary::-webkit-details-marker { display: none; }
 /* "Ajude quem te tirar" sempre aberto */
 fieldset.ajuda { margin: 14px 0; padding: 4px 16px 8px; border: var(--borda-1) solid var(--borda); border-radius: var(--raio-8); background: var(--neutro-100); }
 fieldset.ajuda legend { padding: 0 6px; font-size: var(--fs-16); font-weight: var(--fw-bold); color: var(--ameixa); }
-.duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 .duas-colunas label { margin: 8px 0; }
 .ficha { grid-template-columns: 112px 1fr; }
+
+/* tela inicial: cartões de grupo */
+.conta { margin: 0; font-size: var(--fs-14); }
+.grupo { padding: 14px 0; border-top: var(--borda-1) solid var(--neutro-200); }
+.grupo:first-of-type { border-top: 0; padding-top: 4px; }
+.grupo-abrir { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--tinta); }
+.grupo-nome { font-size: var(--fs-18); font-weight: var(--fw-bold); color: var(--ameixa); }
+.grupo-info { font-size: var(--fs-14); font-weight: var(--fw-regular); color: var(--suave); }
+.grupo-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.mini.perigo { color: #B23A2A; }
+.mini.perigo:hover { background: #FDECEA; }
+.grupo-nome, .nome-amigo, h2 { overflow-wrap: anywhere; }

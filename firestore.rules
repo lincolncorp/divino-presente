@@ -37,8 +37,10 @@ service cloud.firestore {
         && request.resource.data.rodada == 0;
       // aberto -> sorteado (rodada +1); sorteado -> sorteado (refazer, rodada +1); sorteado -> arquivado
       allow update: if logado() && resource.data.organizadorUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sorteadoEm', 'rodada'])
-        && ((resource.data.status == 'aberto' && request.resource.data.status == 'sorteado'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sorteadoEm', 'rodada', 'canceladoEm'])
+        && ((resource.data.status in ['aberto', 'sorteado'] && request.resource.data.status == 'cancelado'
+              && request.resource.data.rodada == resource.data.rodada)
+          || (resource.data.status == 'aberto' && request.resource.data.status == 'sorteado'
               && request.resource.data.rodada == resource.data.rodada + 1)
           || (resource.data.status == 'sorteado' && request.resource.data.status == 'sorteado'
               && request.resource.data.rodada == resource.data.rodada + 1)
@@ -56,6 +58,9 @@ service cloud.firestore {
         allow update: if logado() && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['nome', 'entrouEm'])
           && txt(request.resource.data.nome, 40);
+        // sair do grupo: só antes do sorteio, e o organizador não sai
+        allow delete: if logado() && request.auth.uid == uid
+          && ev(e).status == 'aberto' && ev(e).organizadorUid != uid;
       }
 
       match /perfis/{uid} {
@@ -67,7 +72,7 @@ service cloud.firestore {
           && txt(request.resource.data.desejos, 600) && txt(request.resource.data.oracao, 400)
           && txt(request.resource.data.faixa, 20) && txt(request.resource.data.tamanhos, 100)
           && txt(request.resource.data.evitar, 200);
-        allow delete: if logado() && organizador(e) && encerrado(e);
+        allow delete: if logado() && (request.auth.uid == uid || (organizador(e) && encerrado(e)));
       }
 
       match /pares/{uid} {

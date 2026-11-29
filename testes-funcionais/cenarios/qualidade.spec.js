@@ -15,7 +15,7 @@ test("percorre todas as telas: sem senha, sem rolagem lateral, sem erros", async
   await serPessoa(page, "visitante"); await conferir(); // tela de participar
   await serPessoa(page, "organizador");
   await page.getByRole("link", { name: /Início/ }).click(); await conferir();          // início
-  await page.getByRole("link", { name: /Criar amigo secreto/ }).click(); await conferir(); // criar
+  await page.getByRole("link", { name: /Criar (outro )?amigo secreto/ }).click(); await conferir(); // criar
   await page.goto("/?demo#/e/demo1");
   await sortear(page); await conferir();               // depois do sorteio
   await page.getByRole("button", { name: /Toque para ver/ }).click(); await conferir(); // revelação
