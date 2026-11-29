@@ -66,7 +66,7 @@ test.describe("Link de convite recebido", () => {
 
   test("link quebrado/estranho abre uma tela válida, sem erro", async ({ page }) => {
     await abrirDemo(page, "#/qualquer/coisa/estranha");
-    await expect(page.locator("h2").first()).toBeVisible();
+    await expect(page.getByRole("heading").first()).toBeVisible();
     await semCampoDeSenha(page);
     expect(page.erros).toEqual([]);
   });

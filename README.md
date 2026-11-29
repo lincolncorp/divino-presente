@@ -2,7 +2,18 @@
 
 Sorteio de amigo secreto em família: cada pessoa entra pelo próprio celular com a conta Google, escreve o que gostaria de ganhar, um pedido de oração e, se quiser, faixa de idade, tamanhos e o que não gosta, e depois do sorteio vê **só quem ela tirou**. Tem versículo do dia, correio secreto anônimo e o botão "já comprei".
 
-## Identidade visual
+## Identidade visual (v3)
+
+- **Fontes:** Instrument Serif nos títulos, nomes e versículos; Inter Tight no texto. Cartões arredondados, botões em pílula e topo em destaque.
+- **Tema que muda sozinho pela época**, com o mesmo processo:
+  - **Natal:** a revelação cai entre 15/11 e 6/1. Verde-esmeralda, dourado e enfeites.
+  - **Páscoa:** a revelação cai até 40 dias antes do domingo de Páscoa (calculado). Lilás, sol nascendo e túmulo vazio.
+  - **Resto do ano:** linho editorial com azul-noite.
+- **Contagem:** número grande de dias até a revelação, com barra de progresso.
+- **Oração:** botão "Orei hoje" e sequência de dias, guardados só no celular.
+- Inspiração: pins do Pinterest de apps de oração e Bíblia, de Natal e de Páscoa.
+
+## Identidade visual (v1, histórico)
 
 - Interface no padrão do **Giro Design System** (Zanthus): fonte **Figtree** (400/500/700), cantos de 8px, bordas de 1px, superfícies sem sombra, botões filled/outlined/text, campos de 44px, chips em pílula e switch.
 - Cores: coral-terracota `#D4573F` (principal), mel `#F2B33D` (estrela e versículos), ameixa `#4A2545` (títulos e texto), sálvia `#5E9A6E` (confirmações), fundo pêssego-creme `#FFF6EC`.

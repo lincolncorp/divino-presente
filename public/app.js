@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202611291622";
+  const VERSAO = "202611291712";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -48,7 +48,75 @@
     let h = 0; for (const c of semente) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     return window.VERSICULOS[h % window.VERSICULOS.length];
   }
-  const blocoVersiculo = ([ref, txt]) => `<blockquote class="versiculo">“${esc(txt)}”<cite>${esc(ref)} · ARC</cite></blockquote>`;
+  // ---------- tema por época (muda sozinho pela data; o processo é sempre o mesmo) ----------
+  function domingoDePascoa(ano) { // algoritmo de Meeus/Jones/Butcher
+    const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4;
+    const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(ano, mes - 1, dia);
+  }
+  function temaPara(dataStr) {
+    const d = dataStr ? new Date(...dataStr.split("-").map((n, i) => Number(n) - (i === 1 ? 1 : 0))) : new Date();
+    const m = d.getMonth() + 1, dia = d.getDate();
+    if (m === 12 || (m === 11 && dia >= 15) || (m === 1 && dia <= 6)) return "natal";
+    const p = domingoDePascoa(d.getFullYear()), dif = (d - p) / 864e5;
+    if (dif >= -40 && dif <= 1) return "pascoa";
+    return "ano";
+  }
+  const NOME_TEMA = { natal: "Natal", pascoa: "Páscoa", ano: "" };
+  const COR_TEMA = { natal: "#0E2F25", pascoa: "#6E5BD6", ano: "#EFE8DD" };
+  function aplicarTema(t) {
+    document.documentElement.dataset.tema = t;
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = COR_TEMA[t];
+  }
+  // enfeites discretos do topo (estrela e enfeites no Natal; sol e pedra rolada na Páscoa; presente no resto do ano)
+  function enfeite(t) {
+    if (t === "natal") return `<svg class="enfeite" viewBox="0 0 160 150" aria-hidden="true">
+      <defs><radialGradient id="enfV" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".25" stop-color="#C8323A"/><stop offset="1" stop-color="#6E1219"/></radialGradient>
+      <radialGradient id="enfD" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".25" stop-color="#E2B04F"/><stop offset="1" stop-color="#8A5F17"/></radialGradient></defs>
+      <line x1="96" y1="0" x2="96" y2="46" stroke="#D9B26A" stroke-width="1.5"/><rect x="89" y="44" width="14" height="10" rx="2" fill="#D9B26A"/><circle cx="96" cy="86" r="32" fill="url(#enfV)"/>
+      <line x1="140" y1="0" x2="140" y2="100" stroke="#D9B26A" stroke-width="1.5"/><rect x="134" y="98" width="12" height="8" rx="2" fill="#D9B26A"/><circle cx="140" cy="124" r="18" fill="url(#enfD)"/>
+      <path d="M36 20c1 12 2 13 14 14-12 1-13 2-14 14-1-12-2-13-14-14 12-1 13-2 14-14z" fill="#E2B04F"/></svg>`;
+    if (t === "pascoa") return `<svg class="enfeite" viewBox="0 0 160 150" aria-hidden="true">
+      <defs><radialGradient id="enfS" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFE6A6"/><stop offset=".55" stop-color="#FFB86B"/><stop offset="1" stop-color="#FF8A5B" stop-opacity="0"/></radialGradient>
+      <radialGradient id="enfP" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".3" stop-color="#C9B8F2"/><stop offset="1" stop-color="#4E3CA8"/></radialGradient></defs>
+      <circle cx="96" cy="92" r="80" fill="url(#enfS)"/><path d="M56 150v-40q0-30 30-30t30 30v40z" fill="#3B2C8C"/><path d="M70 150v-34q0-20 16-20t16 20v34z" fill="#FFE6A6" opacity=".9"/><circle cx="136" cy="128" r="22" fill="url(#enfP)"/></svg>`;
+    return `<svg class="enfeite" viewBox="0 0 160 150" aria-hidden="true"><rect x="60" y="56" width="80" height="70" rx="14" fill="#E9D9BE"/><rect x="93" y="56" width="14" height="70" fill="#B07A2A"/><path d="M100 56c-16-30-40-24-30-8 6 8 30 8 30 8zm0 0c16-30 40-24 30-8-6 8-30 8-30 8z" fill="#B07A2A"/></svg>`;
+  }
+  function blocoContador(data) {
+    const n = diasAte(data);
+    if (n < 2) return `<div class="contagem contador"><span class="contador-txt">${textoContagem(data)}</span></div>`;
+    const pct = Math.max(6, Math.min(100, 100 - (n / 45) * 100));
+    return `<div class="contagem contador"><span class="contador-num">${n}</span>
+      <span class="contador-info"><b>dias até a revelação</b><small>${fmtData(data)}</small><i class="barra"><i style="width:${pct.toFixed(0)}%"></i></i></span></div>`;
+  }
+
+  // ---------- sequência de oração (guardada só neste celular) ----------
+  const hojeISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const chaveOracao = (evId, pid) => `dp-ore:${evId}:${pid}`;
+  function diasOrados(evId, pid) { try { return JSON.parse(localStorage.getItem(chaveOracao(evId, pid)) || "[]"); } catch { return []; } }
+  function marcarOracao(evId, pid) {
+    const dias = new Set(diasOrados(evId, pid)); dias.add(hojeISO());
+    try { localStorage.setItem(chaveOracao(evId, pid), JSON.stringify([...dias].slice(-60))); } catch {}
+  }
+  function sequenciaOracao(evId, pid) {
+    const dias = new Set(diasOrados(evId, pid)); let n = 0; const d = new Date();
+    if (!dias.has(hojeISO(d))) d.setDate(d.getDate() - 1);
+    while (dias.has(hojeISO(d))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  function blocoSequencia(evId, pid) {
+    const dias = new Set(diasOrados(evId, pid)), letras = ["D", "S", "T", "Q", "Q", "S", "S"];
+    const semana = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return d; });
+    const n = sequenciaOracao(evId, pid), oreiHoje = dias.has(hojeISO());
+    return `<div class="sequencia" aria-label="Dias em que você orou nesta semana">${semana.map((d) => `<span class="${dias.has(hojeISO(d)) ? "orou" : ""}"><i>${CORACAO}</i><small>${letras[d.getDay()]}</small></span>`).join("")}</div>
+      <div class="oracao-acoes">${n ? `<span class="selo">${n} ${n === 1 ? "dia" : "dias seguidos"}</span>` : ""}
+      <button class="btn orei" data-acao="orei" ${oreiHoje ? "disabled" : ""}>${oreiHoje ? "✓ Orou hoje" : "Orei hoje"}</button></div>`;
+  }
+  const CORACAO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg>`;
+
+  const blocoVersiculo = ([ref, txt]) => `<blockquote class="versiculo">${esc(txt)}<cite>${esc(ref)} · ARC</cite></blockquote>`;
 
   // Aviso no topo da tela, grande e com contraste; um por vez.
   function aviso(msg, tipo = "ok") {
@@ -162,6 +230,7 @@
     barraDemo();
     app().onclick = null; app().onchange = null;
     const r = rota();
+    aplicarTema(temaPara());
     if (!usuario) return telaLogin(r);
     carregando();
     if (r.tela === "criar") return telaCriar();
@@ -175,7 +244,7 @@
     const convite = r.tela !== "inicio";
     app().innerHTML = `
       <section class="capa">
-        <div class="marca">${MARCA}</div><h1>Divino <span>Presente</span></h1>
+        <div class="marca">${MARCA}</div><h1>Divino <span>presente</span></h1>
         <p class="subtitulo">Amigo secreto da família</p>
         <p>${convite ? "Você foi convidado para um amigo secreto! Entre para participar." : "Sorteio justo, em segredo, com a Palavra de Deus abençoando cada presente."}</p>
         <button class="btn grande google" id="entrar"><span class="g">G</span> Entrar com Google</button>
@@ -222,8 +291,11 @@
         </div>
       </article>`;
     app().innerHTML = `
-      <header class="topo"><h2>Olá${primeiro ? ", " + esc(primeiro) : ""}! 👋</h2>
-        <p class="suave conta">Conectado como <b>${esc(usuario.email || usuario.nome || "")}</b></p></header>
+      <header class="topo hero">${enfeite(temaPara())}
+        <div class="hero-linha"><span class="marca-texto">divino <i>presente</i></span></div>
+        <p class="sobrancelha">${NOME_TEMA[temaPara()] ? "Tempo de " + NOME_TEMA[temaPara()] : "Amigo secreto"}</p>
+        <h1 class="hero-titulo">Olá${primeiro ? ", " + esc(primeiro) : ""}!</h1>
+        <p class="conta">Conectado como <b>${esc(usuario.email || usuario.nome || "")}</b></p></header>
       ${evs.length ? `
         <section class="cartao">
           <h3>Meus amigos secretos (${evs.length})</h3>
@@ -288,11 +360,16 @@
     const ev = await tentar(() => api.verEvento({ eventId: id }));
     if (!ev) { app().innerHTML = `<section class="cartao"><p>Não foi possível abrir este amigo secreto.</p><a class="btn" href="#/">Voltar ao início</a></section>`; return; }
 
+    const tema = temaPara(ev.dataRevelacao);
+    aplicarTema(tema);
+    const ano = (ev.dataRevelacao || "").slice(0, 4);
     const cabecalho = `
-      <header class="topo"><a href="#/" class="voltar">‹ Início</a>
-        <h2>${esc(ev.nome)}</h2>
-        <div class="chips"><span>📅 ${fmtData(ev.dataRevelacao)}</span>${ev.valor ? `<span>💰 ${esc(valorTexto(ev.valor))}</span>` : ""}${ev.total ? `<span>👥 ${ev.total}</span>` : ""}</div>
-        <div class="contagem">${textoContagem(ev.dataRevelacao)}</div>
+      <header class="topo hero">${enfeite(tema)}
+        <div class="hero-linha"><a href="#/" class="voltar">‹ Início</a><span class="marca-texto">divino <i>presente</i></span></div>
+        <p class="sobrancelha">${NOME_TEMA[tema] ? NOME_TEMA[tema] + " " + esc(ano) : "Amigo secreto"}</p>
+        <h1 class="hero-titulo">${esc(ev.nome)}</h1>
+        <div class="chips">${ev.valor ? `<span>${esc(valorTexto(ev.valor))}</span>` : ""}${ev.total ? `<span>${ev.total} ${ev.total === 1 ? "pessoa" : "pessoas"}</span>` : ""}</div>
+        ${blocoContador(ev.dataRevelacao)}
       </header>`;
 
     if (!ev.souParticipante) {
@@ -568,11 +645,12 @@
         <div class="nome-amigo">${nome}</div>
 
         <div class="cartao-oracao">
-          <div class="oracao-titulo">🙏 Ore por ${nome}</div>
+          <div class="oracao-titulo">Ore por <i>${nome}</i></div>
           ${a.oracao
             ? `<p class="oracao-pedido">“${nl(a.oracao)}”</p><p class="oracao-dica">Esse é o pedido de oração de ${nome}. Leve-o a Deus todos os dias até a revelação.</p>`
             : `<p class="oracao-dica">${nome} não deixou um pedido, mas você pode orar mesmo assim: peça a Deus bênção, saúde e paz para ${nome} e a família, todos os dias até a revelação.</p>`}
           <p class="oracao-verso">“Orai uns pelos outros.” <span>Tiago 5:16</span></p>
+          <div id="sequencia">${blocoSequencia(ev.id, ev.atual.id)}</div>
         </div>
 
         <div class="bloco desejos"><h4>🎁 Gostaria de ganhar</h4>
@@ -661,6 +739,11 @@
         if (await tentar(() => api.removerDependente({ eventId: ev.id, depId: b.dataset.id }), b)) { delete estado.como[ev.id]; aviso("Removido."); render(); }
       }
       if (a === "revelar") tentar(() => mostrarAmigo(ev), b);
+      if (a === "orei") {
+        marcarOracao(ev.id, ev.atual.id);
+        const caixa = $("#sequencia"); if (caixa) caixa.innerHTML = blocoSequencia(ev.id, ev.atual.id);
+        aviso("Amém! Continue orando todos os dias até a revelação.");
+      }
       if (a === "esconder") { estado.revelado[ev.id + ":" + ev.atual.id] = false; $("#revelacao").outerHTML = cartaoRevelacao(ev); }
       if (a === "reenviar") {
         if (!(await confirmar(`Gerar um novo acesso para <b>${esc(b.dataset.nome)}</b>?<br><br>O acesso atual dela para de funcionar e ela verá um aviso de que o acesso foi reiniciado.`, "Gerar novo acesso"))) return;
