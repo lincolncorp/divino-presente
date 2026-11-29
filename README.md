@@ -51,6 +51,14 @@ firestore.rules    regras de segurança (quem pode ler o quê)
 servidor-blaze/    versão com sorteio no servidor (exige plano Blaze), para o futuro
 ```
 
+## Crianças e pessoas sem celular (responsável)
+
+- **Como adicionar:** qualquer participante pode adicionar até 4 pessoas no cartão "Crianças e quem não tem celular". Elas ficam **vinculadas a ele (o responsável)**.
+- **O que o responsável faz:** com o seletor **"Ver como"**, preenche os desejos da criança, vê quem ela tirou, marca "já comprei" e usa o correio secreto por ela.
+- **Na lista do grupo:** aparece "Joãozinho (responsável: Éber)", o que também diferencia nomes iguais.
+- **No sorteio:** a criança **nunca tira o próprio responsável**, senão ele descobriria quem o tirou.
+- **Segurança:** as regras garantem que só o responsável vê o par e os dados da criança, e que ninguém consegue "pegar" a criança de outra pessoa. Isso é coberto pelos testes de regras.
+
 ## Sugestões de presente (afiliados)
 
 Quando a pessoa vê quem tirou, o app mostra até 4 **ideias de presente** com link para o Mercado Livre:

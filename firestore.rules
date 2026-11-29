@@ -4,7 +4,9 @@ rules_version = '2';
 //  - cada par só é lido por quem tirou;
 //  - os desejos/oração de alguém só são lidos pelo dono e por quem o tirou;
 //  - o correio secreto só é lido pelos dois lados, sem revelar quem tirou;
-//  - o organizador vê só quem já comprou (não quem tirou quem).
+//  - o organizador vê só quem já comprou (não quem tirou quem);
+//  - crianças/pessoas sem celular ("dependentes", id dep_...) ficam vinculadas a um responsável,
+//    que age por elas (desejos, ver quem tiraram, correio, já comprei). Máximo 4 por responsável.
 service cloud.firestore {
   match /databases/{database}/documents {
     function logado() { return request.auth != null; }
@@ -17,6 +19,29 @@ service cloud.firestore {
     function meuAmigo(e) { return get(/databases/$(database)/documents/eventos/$(e)/pares/$(request.auth.uid)).data.recebe; }
     function txt(v, max) { return v is string && v.size() <= max; }
     function encerrado(e) { return ev(e).status != 'aberto'; }
+
+    // ----- dependentes -----
+    function pDoc(e, id) { return /databases/$(database)/documents/eventos/$(e)/participantes/$(id); }
+    function parDoc(e, id) { return /databases/$(database)/documents/eventos/$(e)/pares/$(id); }
+    function souResponsavelDe(e, id) { return exists(pDoc(e, id)) && get(pDoc(e, id)).data.get('responsavelUid', '') == request.auth.uid; }
+    function possoAgirComo(e, id) { return request.auth.uid == id || souResponsavelDe(e, id); }
+    function meusDeps(e) { return get(pDoc(e, request.auth.uid)).data.get('dependentes', []); }
+    function tirou(e, quem, alvo) { return exists(parDoc(e, quem)) && get(parDoc(e, quem)).data.recebe == alvo; }
+    // eu, ou um dependente meu, tirou "alvo"
+    function euOuMeuDepTirou(e, alvo) {
+      return tirou(e, request.auth.uid, alvo) || (membro(e) && depTirou(e, meusDeps(e), alvo));
+    }
+    function depTirou(e, d, alvo) {
+      return (d.size() > 0 && tirou(e, d[0], alvo)) || (d.size() > 1 && tirou(e, d[1], alvo))
+          || (d.size() > 2 && tirou(e, d[2], alvo)) || (d.size() > 3 && tirou(e, d[3], alvo));
+    }
+    function depMeuDepois(e, id) { return getAfter(pDoc(e, id)) != null && getAfter(pDoc(e, id)).data.get('responsavelUid', '') == request.auth.uid; }
+    function listaDepsValida(e) {
+      let d = request.resource.data.get('dependentes', []);
+      return d is list && d.size() <= 4
+        && (d.size() < 1 || depMeuDepois(e, d[0])) && (d.size() < 2 || depMeuDepois(e, d[1]))
+        && (d.size() < 3 || depMeuDepois(e, d[2])) && (d.size() < 4 || depMeuDepois(e, d[3]));
+    }
 
     // Documento privado de cada pessoa: nome, e-mail da conta Google e lista de grupos.
     match /usuarios/{uid} {
@@ -51,32 +76,47 @@ service cloud.firestore {
         // a própria ficha pode ser consultada mesmo antes de entrar (para saber se já participa)
         allow get: if logado() && (request.auth.uid == uid || membro(e));
         allow list: if logado() && membro(e);
+        // entrar no grupo (a própria ficha)
         allow create: if logado() && request.auth.uid == uid
           && evDepois(e).status == 'aberto'
           && request.resource.data.keys().hasOnly(['nome', 'entrouEm'])
           && txt(request.resource.data.nome, 40);
+        // adicionar dependente: só quem participa, para si como responsável, no mesmo lote que atualiza sua lista
+        allow create: if logado() && uid.matches('dep_[A-Za-z0-9]{6,30}') && membro(e)
+          && evDepois(e).status == 'aberto'
+          && request.resource.data.keys().hasOnly(['nome', 'entrouEm', 'responsavelUid'])
+          && request.resource.data.responsavelUid == request.auth.uid
+          && txt(request.resource.data.nome, 40)
+          && uid in getAfter(pDoc(e, request.auth.uid)).data.get('dependentes', []);
+        // atualizar a própria ficha (nome e lista de dependentes)
         allow update: if logado() && request.auth.uid == uid
-          && request.resource.data.keys().hasOnly(['nome', 'entrouEm'])
+          && request.resource.data.keys().hasOnly(['nome', 'entrouEm', 'dependentes'])
+          && txt(request.resource.data.nome, 40) && listaDepsValida(e);
+        // responsável muda o nome do dependente (o vínculo não muda)
+        allow update: if logado() && souResponsavelDe(e, uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome'])
           && txt(request.resource.data.nome, 40);
         // sair do grupo: só antes do sorteio, e o organizador não sai
         allow delete: if logado() && request.auth.uid == uid
           && ev(e).status == 'aberto' && ev(e).organizadorUid != uid;
+        // remover dependente: o responsável, antes do sorteio
+        allow delete: if logado() && souResponsavelDe(e, uid) && ev(e).status == 'aberto';
       }
 
       match /perfis/{uid} {
-        allow read: if logado() && (request.auth.uid == uid || (temPar(e) && meuAmigo(e) == uid));
-        allow create, update: if logado() && request.auth.uid == uid
+        allow read: if logado() && (possoAgirComo(e, uid) || euOuMeuDepTirou(e, uid));
+        allow create, update: if logado() && possoAgirComo(e, uid)
           && request.resource.data.keys().hasOnly(['desejos', 'oracao', 'faixa', 'roupa', 'calcado', 'tamanhos', 'evitar'])
           && (!('roupa' in request.resource.data) || txt(request.resource.data.roupa, 12))
           && (!('calcado' in request.resource.data) || txt(request.resource.data.calcado, 2))
           && txt(request.resource.data.desejos, 600) && txt(request.resource.data.oracao, 400)
           && txt(request.resource.data.faixa, 20) && txt(request.resource.data.tamanhos, 100)
           && txt(request.resource.data.evitar, 200);
-        allow delete: if logado() && (request.auth.uid == uid || (organizador(e) && encerrado(e)));
+        allow delete: if logado() && (possoAgirComo(e, uid) || (organizador(e) && encerrado(e)));
       }
 
       match /pares/{uid} {
-        allow read: if logado() && request.auth.uid == uid;
+        allow read: if logado() && possoAgirComo(e, uid);
         // Só no mesmo lote que avança a rodada (sorteio ou refazer sorteio).
         allow create, update: if logado() && organizador(e)
           && evDepois(e).status == 'sorteado' && evDepois(e).rodada == ev(e).rodada + 1
@@ -86,8 +126,8 @@ service cloud.firestore {
       }
 
       match /compras/{uid} {
-        allow read: if logado() && (request.auth.uid == uid || organizador(e));
-        allow create, update: if logado() && request.auth.uid == uid && membro(e)
+        allow read: if logado() && (possoAgirComo(e, uid) || organizador(e));
+        allow create, update: if logado() && possoAgirComo(e, uid) && membro(e)
           && request.resource.data.keys().hasOnly(['comprou'])
           && request.resource.data.comprou is bool;
         allow delete: if logado() && organizador(e) && encerrado(e);
@@ -99,8 +139,8 @@ service cloud.firestore {
         function msgs() { return request.resource.data.mensagens; }
         function antes() { return resource == null ? [] : resource.data.mensagens; }
         function ultima() { return msgs()[msgs().size() - 1]; }
-        function souAlvo() { return request.auth.uid == alvo; }
-        function souQuemTirou() { return temPar(e) && meuAmigo(e) == alvo; }
+        function souAlvo() { return possoAgirComo(e, alvo); }
+        function souQuemTirou() { return euOuMeuDepTirou(e, alvo); }
 
         allow read: if logado() && (souAlvo() || souQuemTirou());
         allow create, update: if logado() && ev(e).status == 'sorteado'

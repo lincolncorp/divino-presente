@@ -1,9 +1,9 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202611291056";
+  const VERSAO = "202611291135";
   let api = null;
   let usuario = null;
-  const estado = { revelado: {}, abaCorreio: "amigo" };
+  const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
 
   // Marca: presente com laço e uma estrela (Belém) no topo.
   const MARCA = `<svg viewBox="0 0 120 120" aria-hidden="true" class="logo">
@@ -258,14 +258,19 @@
       return;
     }
 
+    // "Ver como": eu ou um dependente meu (criança / sem celular)
+    ev.pessoas = ev.pessoas || [ev.eu];
+    const escolhido = estado.como[ev.id];
+    ev.atual = ev.pessoas.find((p) => p.id === escolhido) || ev.eu;
     const partes = [cabecalho];
+    if (ev.pessoas.length > 1) partes.push(cartaoPersona(ev));
     if (ev.eu.acessoReiniciado) partes.push(`
       <section class="cartao alerta"><h3>⚠️ Seu acesso foi reiniciado pelo organizador</h3>
       <p>Se foi você quem pediu, está tudo certo. Se não pediu, fale com o organizador.</p>
       <button class="btn secundario" data-acao="vistoAviso">Entendi</button></section>`);
 
     if (ev.status === "aberto") {
-      partes.push(cartaoConvite(ev), cartaoPerfil(ev), cartaoParticipantes(ev));
+      partes.push(cartaoConvite(ev), cartaoPerfil(ev), cartaoDependentes(ev), cartaoParticipantes(ev));
       partes.push(ev.souOrganizador
         ? `<section class="cartao destaque"><h3>Pronto para sortear?</h3>
             <p>Espere todos entrarem. Depois do sorteio ninguém mais entra.</p>
@@ -287,8 +292,8 @@
     app().innerHTML = partes.join("");
     ligarEvento(ev);
     ligarRodape();
-    if (ev.status === "sorteado") carregarCorreio(ev.id);
-    if (ev.status === "sorteado" && estado.revelado[ev.id]) mostrarAmigo(ev);
+    if (ev.status === "sorteado") carregarCorreio(ev.id, ev.atual.id);
+    if (ev.status === "sorteado" && estado.revelado[ev.id + ":" + ev.atual.id]) mostrarAmigo(ev);
   }
 
   // ---------- cartões ----------
@@ -324,36 +329,58 @@
 
   const cartaoPerfil = (ev) => `
     <form class="cartao" id="fPerfil">
-      <h3>${ev.status === "aberto" ? "O que você gostaria de ganhar?" : "Meus desejos e oração"}</h3>
+      <h3>${ev.atual.dependente
+        ? (ev.status === "aberto" ? `O que ${esc(ev.atual.nome)} gostaria de ganhar?` : `Desejos e oração de ${esc(ev.atual.nome)}`)
+        : (ev.status === "aberto" ? "O que você gostaria de ganhar?" : "Meus desejos e oração")}</h3>
       <label>Lista de desejos <small>(só quem te tirar vai ver)</small>
-        <textarea name="desejos" rows="3" maxlength="600" placeholder="ex.: livro, manta, chocolate meio amargo…">${esc(ev.eu.desejos)}</textarea></label>
+        <textarea name="desejos" rows="3" maxlength="600" placeholder="ex.: livro, manta, chocolate meio amargo…">${esc(ev.atual.desejos)}</textarea></label>
       <div class="ajuda" role="group" aria-labelledby="tituloAjuda">
         <h4 id="tituloAjuda" class="ajuda-titulo">Ajude quem te tirar <small>(opcional)</small></h4>
         <label>Faixa de idade
-          <select name="faixa">${FAIXAS.map(([v, t]) => `<option value="${v}" ${ev.eu.faixa === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+          <select name="faixa">${FAIXAS.map(([v, t]) => `<option value="${v}" ${ev.atual.faixa === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <div class="duas-colunas">
           <label>👕 Roupa
-            <select name="roupa">${opcoesRoupa(ev.eu.roupa)}</select></label>
+            <select name="roupa">${opcoesRoupa(ev.atual.roupa)}</select></label>
           <label>👟 Calçado (nº)
-            <select name="calcado">${opcoesCalcado(ev.eu.calcado)}</select></label>
+            <select name="calcado">${opcoesCalcado(ev.atual.calcado)}</select></label>
         </div>
         <label>Outros tamanhos <small>(anel, calça, sutiã…)</small>
-          <input name="tamanhos" maxlength="100" placeholder="ex.: calça 42, anel 16" value="${esc(ev.eu.tamanhos)}"></label>
+          <input name="tamanhos" maxlength="100" placeholder="ex.: calça 42, anel 16" value="${esc(ev.atual.tamanhos)}"></label>
         <label>Não gosto de / não posso
-          <input name="evitar" maxlength="200" placeholder="ex.: perfume, doces, chocolate" value="${esc(ev.eu.evitar)}"></label>
+          <input name="evitar" maxlength="200" placeholder="ex.: perfume, doces, chocolate" value="${esc(ev.atual.evitar)}"></label>
       </div>
       <label>🙏 Pedido de oração <small>(opcional — quem te tirar vai orar por você)</small>
-        <textarea name="oracao" rows="2" maxlength="400" placeholder="ex.: pela saúde da família">${esc(ev.eu.oracao)}</textarea></label>
+        <textarea name="oracao" rows="2" maxlength="400" placeholder="ex.: pela saúde da família">${esc(ev.atual.oracao)}</textarea></label>
       <button class="btn" type="submit">Salvar</button>
     </form>`;
+
+  // Seletor "Ver como": aparece quando a pessoa é responsável por alguém
+  const cartaoPersona = (ev) => `
+    <section class="persona" aria-label="Ver como">
+      <span class="persona-rotulo">Ver como:</span>
+      ${ev.pessoas.map((p) => `<button class="persona-op ${p.id === ev.atual.id ? "ativa" : ""}" data-acao="persona" data-id="${esc(p.id)}">${p.dependente ? "👶 " + esc(p.nome) : "Eu (" + esc(p.nome) + ")"}</button>`).join("")}
+    </section>`;
+
+  // Crianças e pessoas sem celular, vinculadas a mim
+  const cartaoDependentes = (ev) => {
+    const meus = ev.pessoas.filter((p) => p.dependente);
+    return `
+    <section class="cartao">
+      <h3>👶 Crianças e quem não tem celular</h3>
+      <p class="pequeno">Adicione quem vai participar pelo seu celular. Você será o <b>responsável</b>: preenche os desejos, vê quem a pessoa tirou e cuida do presente com ela. No sorteio, ela nunca tira você.</p>
+      ${meus.length ? `<ul class="pessoas">${meus.map((p) => `<li><span>${esc(p.nome)} <em class="resp">(responsável: você)</em></span>
+        <button class="mini perigo" data-acao="remDep" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Remover</button></li>`).join("")}</ul>` : ""}
+      ${meus.length < 4 ? `<form class="enviar" id="fDep"><input name="nome" maxlength="40" placeholder="Nome (ex.: Joãozinho)" autocomplete="off"><button class="btn" type="submit">Adicionar</button></form>` : `<p class="pequeno">Limite de 4 pessoas por responsável.</p>`}
+    </section>`;
+  };
 
   const cartaoParticipantes = (ev) => `
     <section class="cartao">
       <h3>Quem já entrou (${ev.participantes.length})</h3>
       ${ev.souOrganizador && ev.status === "sorteado" ? `<p class="progresso">🛍️ ${ev.compraram || 0} de ${ev.total} já compraram o presente</p>` : ""}
       <ul class="pessoas">${ev.participantes.map((p) => `
-        <li><span>${esc(p.nome)}${p.id === ev.eu.id ? " <em>(você)</em>" : ""}${p.aguardandoAcesso ? ` <em class="aguardando">aguardando novo acesso</em>` : ""}</span>
-        ${ev.souOrganizador && api.reenviarAcesso && p.id !== ev.eu.id ? `<button class="mini" data-acao="reenviar" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Reenviar acesso</button>` : ""}</li>`).join("")}
+        <li><span>${esc(p.nome)}${p.id === ev.eu.id ? " <em>(você)</em>" : ""}${p.responsavel ? ` <em class="resp">(responsável: ${esc(p.responsavel)})</em>` : ""}${p.aguardandoAcesso ? ` <em class="aguardando">aguardando novo acesso</em>` : ""}</span>
+        ${ev.souOrganizador && api.reenviarAcesso && p.id !== ev.eu.id && !p.responsavel ? `<button class="mini" data-acao="reenviar" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Reenviar acesso</button>` : ""}</li>`).join("")}
       </ul>
       ${ev.souOrganizador && api.reenviarAcesso ? `<p class="pequeno">Use "Reenviar acesso" só se a pessoa perdeu o acesso. O acesso antigo dela para de funcionar e ela é avisada.</p>` : ""}
     </section>`;
@@ -363,7 +390,7 @@
       <div class="fechado">
         <div class="marca pulsa">${MARCA}</div>
         <p>O sorteio foi feito!</p>
-        <button class="btn grande" data-acao="revelar">Toque para ver quem você tirou</button>
+        <button class="btn grande" data-acao="revelar">Toque para ver quem ${ev.atual && ev.atual.dependente ? esc(ev.atual.nome) : "você"} tirou</button>
         <p class="pequeno">Confira se ninguém está olhando sua tela 😉</p>
       </div>
     </section>`;
@@ -377,7 +404,7 @@
 
   const cartaoCompra = (ev) => `
     <section class="cartao">
-      <label class="interruptor"><input type="checkbox" data-acao="comprei" ${ev.eu.comprou ? "checked" : ""}>
+      <label class="interruptor"><input type="checkbox" data-acao="comprei" ${ev.atual.comprou ? "checked" : ""}>
         <span>🛍️ Já comprei o presente</span></label>
       <p class="pequeno">O organizador vê só quantos já compraram, nunca quem.</p>
     </section>`;
@@ -402,9 +429,9 @@
     ? "Pergunte o tamanho, a cor preferida… Seu amigo não sabe que é você."
     : "Alguém tirou você e pode mandar perguntas aqui. Você não sabe quem é!";
 
-  async function carregarCorreio(id) {
+  async function carregarCorreio(id, como) {
     const caixa = $("#msgs"); if (!caixa) return;
-    const r = await tentar(() => api.caixaPostal({ eventId: id }));
+    const r = await tentar(() => api.caixaPostal({ eventId: id, como }));
     if (!r || !$("#msgs")) return;
     const lista = estado.abaCorreio === "amigo" ? r.comAmigo : r.comQuemMeTirou;
     const outro = estado.abaCorreio === "amigo" ? "Seu amigo" : "Anônimo 🤫";
@@ -416,9 +443,9 @@
 
   async function mostrarAmigo(ev) {
     const box = $("#revelacao"); if (!box) return;
-    const a = await tentar(() => api.meuAmigo({ eventId: ev.id }));
+    const a = await tentar(() => api.meuAmigo({ eventId: ev.id, como: ev.atual.id }));
     if (!a) return;
-    estado.revelado[ev.id] = true;
+    estado.revelado[ev.id + ":" + ev.atual.id] = true;
     const nome = esc(a.nome);
     const linhas = [
       a.faixa && ["Idade", esc(nomeFaixa(a.faixa))],
@@ -429,7 +456,7 @@
     ].filter(Boolean);
     box.innerHTML = `
       <div class="aberto">
-        <p class="suave">Você tirou</p>
+        <p class="suave">${ev.atual.dependente ? esc(ev.atual.nome) + " tirou" : "Você tirou"}</p>
         <div class="nome-amigo">${nome}</div>
 
         <div class="cartao-oracao">
@@ -449,7 +476,7 @@
           ${blocoSugestoes(a, ev)}
         </div>
 
-        ${blocoVersiculo(versiculoPessoal(ev.id + ev.eu.id))}
+        ${blocoVersiculo(versiculoPessoal(ev.id + ev.atual.id))}
         <button class="mini" data-acao="esconder">🙈 Esconder</button>
       </div>`;
   }
@@ -479,7 +506,7 @@
         raiz.querySelectorAll("[data-aba]").forEach((x) => x.classList.toggle("ativa", x === b));
         $("#dicaAba").textContent = dicaAba();
         $("#msgs").innerHTML = `<div class="giro pequeno"></div>`;
-        return carregarCorreio(ev.id);
+        return carregarCorreio(ev.id, ev.atual.id);
       }
       const a = b.dataset.acao;
       if (a === "copiar") {
@@ -497,8 +524,13 @@
         const r = await tentar(() => api.sortear({ eventId: ev.id, refazer: true }), b);
         if (r) { estado.revelado = {}; aviso("Sorteio refeito! 🎉 Avise o grupo."); render(); }
       }
+      if (a === "persona") { estado.como[ev.id] = b.dataset.id; estado.abaCorreio = "amigo"; return render(); }
+      if (a === "remDep") {
+        if (!(await confirmar(`Remover <b>${esc(b.dataset.nome)}</b> do amigo secreto?`, "Remover"))) return;
+        if (await tentar(() => api.removerDependente({ eventId: ev.id, depId: b.dataset.id }), b)) { delete estado.como[ev.id]; aviso("Removido."); render(); }
+      }
       if (a === "revelar") tentar(() => mostrarAmigo(ev), b);
-      if (a === "esconder") { estado.revelado[ev.id] = false; $("#revelacao").outerHTML = cartaoRevelacao(ev); }
+      if (a === "esconder") { estado.revelado[ev.id + ":" + ev.atual.id] = false; $("#revelacao").outerHTML = cartaoRevelacao(ev); }
       if (a === "reenviar") {
         if (!(await confirmar(`Gerar um novo acesso para <b>${esc(b.dataset.nome)}</b>?<br><br>O acesso atual dela para de funcionar e ela verá um aviso de que o acesso foi reiniciado.`, "Gerar novo acesso"))) return;
         const r = await tentar(() => api.reenviarAcesso({ eventId: ev.id, participanteId: b.dataset.id }), b);
@@ -519,11 +551,11 @@
         render();
       }
       if (a === "vistoAviso") { await tentar(() => api.avisoVisto({ eventId: ev.id })); b.closest(".cartao").remove(); }
-      if (a === "atualizarCorreio") { $("#msgs").innerHTML = `<div class="giro pequeno"></div>`; carregarCorreio(ev.id); }
+      if (a === "atualizarCorreio") { $("#msgs").innerHTML = `<div class="giro pequeno"></div>`; carregarCorreio(ev.id, ev.atual.id); }
     };
     raiz.onchange = async (e) => {
       if (e.target.dataset.acao === "comprei") {
-        const r = await tentar(() => api.marcarCompra({ eventId: ev.id, comprou: e.target.checked }));
+        const r = await tentar(() => api.marcarCompra({ eventId: ev.id, comprou: e.target.checked, como: ev.atual.id }));
         if (r) aviso(e.target.checked ? "Que bênção! 🎁" : "Desmarcado.");
         else e.target.checked = !e.target.checked;
       }
@@ -532,19 +564,26 @@
     if (fp) fp.onsubmit = async (e) => {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(fp));
-      const r = await tentar(() => api.salvarPerfil({ eventId: ev.id, ...d }), fp.querySelector("button"));
+      const r = await tentar(() => api.salvarPerfil({ eventId: ev.id, ...d, como: ev.atual.id }), fp.querySelector("button"));
       if (r) {
-        Object.assign(ev.eu, d); aviso("Pronto! Suas informações foram salvas.");
+        Object.assign(ev.atual, d); aviso(ev.atual.dependente ? `Pronto! Informações de ${ev.atual.nome} salvas.` : "Pronto! Suas informações foram salvas.");
         const bt = fp.querySelector("button"); bt.textContent = "✓ Salvo"; bt.classList.add("salvo");
         setTimeout(() => { bt.textContent = "Salvar"; bt.classList.remove("salvo"); }, 2500);
       }
+    };
+    const fd = $("#fDep");
+    if (fd) fd.onsubmit = async (e) => {
+      e.preventDefault();
+      const nome = fd.querySelector("input").value.trim(); if (!nome) return;
+      const r = await tentar(() => api.adicionarDependente({ eventId: ev.id, nome }), fd.querySelector("button"));
+      if (r) { estado.como[ev.id] = r.id; aviso(`${nome} foi adicionado(a). Agora preencha os desejos dele(a).`); render(); }
     };
     const fm = $("#fMsg");
     if (fm) fm.onsubmit = async (e) => {
       e.preventDefault();
       const inp = fm.querySelector("input"); const t = inp.value.trim(); if (!t) return;
-      const r = await tentar(() => api.enviarMensagem({ eventId: ev.id, para: estado.abaCorreio, texto: t }), fm.querySelector("button"));
-      if (r) { inp.value = ""; carregarCorreio(ev.id); }
+      const r = await tentar(() => api.enviarMensagem({ eventId: ev.id, para: estado.abaCorreio, texto: t, como: ev.atual.id }), fm.querySelector("button"));
+      if (r) { inp.value = ""; carregarCorreio(ev.id, ev.atual.id); }
     };
   }
 
@@ -566,7 +605,7 @@
     b.innerHTML = `<b>Demonstração</b> · ver como:
       <select id="trocaPessoa">${api.pessoas.map((p) => `<option value="${p.uid}" ${p.uid === atual ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select>
       <button id="reiniciaDemo" title="Recomeçar a demonstração">↺</button>`;
-    $("#trocaPessoa").onchange = (e) => { estado.revelado = {}; api.trocarPessoa(e.target.value); };
+    $("#trocaPessoa").onchange = (e) => { estado.revelado = {}; estado.abaCorreio = "amigo"; api.trocarPessoa(e.target.value); };
     $("#reiniciaDemo").onclick = async () => {
       if (await confirmar("Recomeçar a demonstração do zero?", "Recomeçar")) { estado.revelado = {}; api.reiniciarDemo(); ir("#/e/demo1"); }
     };

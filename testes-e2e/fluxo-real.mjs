@@ -48,6 +48,17 @@ await org.goto("about:blank"); await org.goto(link);
 await org.getByLabel(/Lista de desejos/).waitFor({ timeout: 8000 }).catch(() => {});
 ok((await org.getByLabel(/Lista de desejos/).inputValue().catch(() => "")) === "Livro devocional", "desejos salvos aparecem ao reabrir");
 
+// criança sem celular, com o organizador como responsável
+await org.locator("#fDep input").fill("Joãozinho");
+await org.locator("#fDep button").click();
+await org.locator(".persona").waitFor({ timeout: 8000 }).catch(() => {});
+ok(await org.locator(".persona-op.ativa").innerText().then((t) => t.includes("Joãozinho")).catch(() => false), "responsável adiciona criança e vê 'Ver como'");
+await org.getByLabel(/Lista de desejos/).fill("Bola de futebol");
+await org.getByRole("button", { name: "Salvar" }).click(); await org.waitForTimeout(1200);
+ok(/Joãozinho/.test(await textoToast(org)), "salva desejos da criança: " + (await textoToast(org)));
+await org.locator(".persona-op", { hasText: "Eu (" }).click(); await org.waitForTimeout(1500);
+ok((await org.getByLabel(/Lista de desejos/).inputValue()) === "Livro devocional", "desejos do responsável continuam separados");
+
 // convidados
 const conv = [];
 for (const [email, nome] of [["vo@x.com", "Vó Maria"], ["tio@x.com", "Tio João"]]) {
@@ -60,8 +71,10 @@ for (const [email, nome] of [["vo@x.com", "Vó Maria"], ["tio@x.com", "Tio João
   ok(await p.getByRole("heading", { name: /O que você gostaria/ }).isVisible(), `${nome} entrou`);
   conv.push(p);
 }
+ok((await conv[0].locator(".pessoas").last().innerText()).includes("Joãozinho (responsável: Éber"), "lista mostra 'Joãozinho (responsável: Éber…)'");
+
 // sorteio
-await org.goto(link); await org.waitForTimeout(2000);
+await org.goto(link); await org.reload(); await org.waitForTimeout(2500);
 await org.getByRole("button", { name: /Sortear agora/ }).click(); await org.locator("[data-resp=sim]").click(); await org.waitForTimeout(2000);
 ok(/Sorteio feito/.test(await textoToast(org)), "sorteio: " + (await textoToast(org)));
 for (const p of [org, ...conv]) {
@@ -69,6 +82,20 @@ for (const p of [org, ...conv]) {
   await p.getByRole("button", { name: /Toque para ver/ }).click(); await p.waitForTimeout(1500);
   ok(await p.locator(".nome-amigo").isVisible(), "revela: " + (await p.locator(".nome-amigo").innerText().catch(() => "?")) + " " + (await textoToast(p)));
 }
+// a criança nunca tira o responsável (sorteio + 6 refeitos, no Firebase real)
+let viuResponsavel = false;
+for (let i = 0; i < 7; i++) {
+  if (i > 0) {
+    await org.locator(".persona-op", { hasText: "Eu (" }).click(); await org.waitForTimeout(1000);
+    await org.getByRole("button", { name: /Refazer sorteio/ }).click(); await org.locator("[data-resp=sim]").click(); await org.waitForTimeout(2000);
+  }
+  await org.locator(".persona-op", { hasText: "Joãozinho" }).click(); await org.waitForTimeout(1500);
+  await org.getByRole("button", { name: /Toque para ver quem Joãozinho tirou/ }).click(); await org.waitForTimeout(1500);
+  const nome = await org.locator(".nome-amigo").innerText().catch(() => "?");
+  if (nome.trim() === "Éber" || nome === "?") viuResponsavel = true;
+}
+ok(!viuResponsavel, "criança nunca tirou o responsável em 7 sorteios reais");
+
 // home de novo e excluir
 await org.goto(BASE + "#/"); await org.waitForTimeout(2000);
 ok(await org.locator(".grupo").count() === 1, "início ainda mostra o grupo após sorteio");

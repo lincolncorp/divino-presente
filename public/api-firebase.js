@@ -17,16 +17,23 @@ const FAIXAS = ["", "crianca", "adolescente", "adulto", "60mais"];
 const ROUPAS = ["PP", "P", "M", "G", "GG", "XG", "XGG", ...["2", "4", "6", "8", "10", "12", "14", "16"].map((n) => "Infantil " + n)];
 const DIAS_ATE_APAGAR = 30;
 
-function sortear(ids) {
-  const a = ids.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const r = new Uint32Array(1); crypto.getRandomValues(r);
-    const j = r[0] % (i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
+// Sorteio em ciclo único (ninguém tira a si mesmo) respeitando restrições:
+// um dependente nunca tira o próprio responsável (senão o responsável descobriria quem o tirou).
+function sortear(ids, proibido = () => false) {
+  const aleatorio = (n) => { const r = new Uint32Array(1); crypto.getRandomValues(r); return r[0] % n; };
+  for (let tentativa = 0; tentativa < 5000; tentativa++) {
+    const a = ids.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = aleatorio(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+    const pares = {};
+    let valido = true;
+    for (let i = 0; i < a.length; i++) {
+      const quem = a[i], recebe = a[(i + 1) % a.length];
+      if (proibido(quem, recebe)) { valido = false; break; }
+      pares[quem] = recebe;
+    }
+    if (valido) return pares;
   }
-  const pares = {};
-  a.forEach((id, i) => { pares[id] = a[(i + 1) % a.length]; });
-  return pares;
+  throw new Error("Não foi possível sortear com essas pessoas (crianças demais para o mesmo responsável). Adicione mais participantes.");
 }
 
 const corta = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -135,9 +142,20 @@ export function criarApi(config) {
       const souOrganizador = e.organizadorUid === uid();
       base.status = await limparSeVencido(eventId, e, ids);
 
-      const perfil = await getDoc(sub(eventId, "perfis", uid()));
-      const pf = perfil.exists() ? perfil.data() : {};
-      const minhaCompra = await getDoc(sub(eventId, "compras", uid()));
+      const nomes = Object.fromEntries(lista.docs.map((p) => [p.id, p.data().nome]));
+      const depsIds = lista.docs.filter((p) => p.data().responsavelUid === uid()).map((p) => p.id);
+      // dados de cada "pessoa" que eu represento: eu e meus dependentes
+      const pessoa = async (id) => {
+        const [pf, cp] = await Promise.all([getDoc(sub(eventId, "perfis", id)), getDoc(sub(eventId, "compras", id))]);
+        const d = pf.exists() ? pf.data() : {};
+        return {
+          id, nome: nomes[id], dependente: id !== uid(),
+          desejos: d.desejos || "", oracao: d.oracao || "", faixa: d.faixa || "", roupa: d.roupa || "",
+          calcado: d.calcado || "", tamanhos: d.tamanhos || "", evitar: d.evitar || "",
+          comprou: cp.exists() && !!cp.data().comprou, acessoReiniciado: false,
+        };
+      };
+      const pessoas = await Promise.all([uid(), ...depsIds].map(pessoa));
       let compraram;
       if (souOrganizador && base.status === "sorteado") {
         const cs = await getDocs(collection(db, "eventos", eventId, "compras"));
@@ -145,13 +163,43 @@ export function criarApi(config) {
       }
       return {
         ...base, total: ids.length, souParticipante: true, souOrganizador, compraram,
-        participantes: lista.docs.map((p) => ({ id: p.id, nome: p.data().nome })),
-        eu: {
-          id: uid(), nome: eu.data().nome, desejos: pf.desejos || "", oracao: pf.oracao || "",
-          faixa: pf.faixa || "", roupa: pf.roupa || "", calcado: pf.calcado || "", tamanhos: pf.tamanhos || "", evitar: pf.evitar || "",
-          comprou: minhaCompra.exists() && !!minhaCompra.data().comprou, acessoReiniciado: false,
-        },
+        participantes: lista.docs.map((p) => ({
+          id: p.id, nome: p.data().nome,
+          responsavel: p.data().responsavelUid ? nomes[p.data().responsavelUid] || "?" : "",
+          meuDependente: p.data().responsavelUid === uid(),
+        })),
+        eu: pessoas[0], pessoas,
       };
+    }),
+
+    // Criança / pessoa sem celular: fica vinculada a quem adicionou (o responsável).
+    adicionarDependente: proteger(async ({ eventId, nome }) => {
+      const e = await carregar(eventId);
+      if (e.status !== "aberto") throw new Error("Depois do sorteio não dá mais para adicionar pessoas.");
+      const n = corta(nome, 40); if (!n) throw new Error("Escreva o nome.");
+      const meu = await getDoc(sub(eventId, "participantes", uid()));
+      if (!meu.exists()) throw new Error("Entre no grupo primeiro.");
+      const atuais = meu.data().dependentes || [];
+      if (atuais.length >= 4) throw new Error("Cada responsável pode ter até 4 pessoas vinculadas.");
+      const id = "dep_" + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 56]).join("");
+      const b = writeBatch(db);
+      b.update(sub(eventId, "participantes", uid()), { dependentes: [...atuais, id] });
+      b.set(sub(eventId, "participantes", id), { nome: n, entrouEm: serverTimestamp(), responsavelUid: uid() });
+      await b.commit();
+      return { id };
+    }),
+
+    removerDependente: proteger(async ({ eventId, depId }) => {
+      const e = await carregar(eventId);
+      if (e.status !== "aberto") throw new Error("Depois do sorteio não dá mais para remover.");
+      const meu = await getDoc(sub(eventId, "participantes", uid()));
+      const atuais = (meu.exists() && meu.data().dependentes) || [];
+      await deleteDoc(sub(eventId, "perfis", depId)).catch(() => {});
+      const b = writeBatch(db);
+      b.delete(sub(eventId, "participantes", depId));
+      b.update(sub(eventId, "participantes", uid()), { dependentes: atuais.filter((x) => x !== depId) });
+      await b.commit();
+      return { ok: true };
     }),
 
     entrar: proteger(async ({ eventId, nome }) => {
@@ -164,7 +212,7 @@ export function criarApi(config) {
     }),
 
     salvarPerfil: proteger(async (d) => {
-      await setDoc(sub(d.eventId, "perfis", uid()), {
+      await setDoc(sub(d.eventId, "perfis", d.como || uid()), {
         desejos: corta(d.desejos, 600), oracao: corta(d.oracao, 400),
         faixa: FAIXAS.includes(d.faixa) ? d.faixa : "",
         roupa: ROUPAS.includes(d.roupa) ? d.roupa : "",
@@ -185,9 +233,10 @@ export function criarApi(config) {
       if (refazer && e.status !== "sorteado") throw new Error("Ainda não há sorteio para refazer.");
       const lista = await getDocs(collection(db, "eventos", eventId, "participantes"));
       const ids = lista.docs.map((p) => p.id);
+      const responsavelDe = Object.fromEntries(lista.docs.map((p) => [p.id, p.data().responsavelUid || ""]));
       if (ids.length < 3) throw new Error("São necessárias pelo menos 3 pessoas.");
       if (ids.length > 200) throw new Error("Grupo grande demais.");
-      let pares = sortear(ids);
+      let pares = sortear(ids, (quem, recebe) => responsavelDe[quem] === recebe);
       const b = writeBatch(db);
       for (const quem of ids) b.set(sub(eventId, "pares", quem), { recebe: pares[quem] });
       b.update(evRef(eventId), { status: "sorteado", sorteadoEm: serverTimestamp(), rodada: (e.rodada || 0) + 1 });
@@ -203,8 +252,8 @@ export function criarApi(config) {
       return { ok: true, total: ids.length };
     }),
 
-    meuAmigo: proteger(async ({ eventId }) => {
-      const par = await getDoc(sub(eventId, "pares", uid()));
+    meuAmigo: proteger(async ({ eventId, como }) => {
+      const par = await getDoc(sub(eventId, "pares", como || uid()));
       if (!par.exists()) throw new Error("O sorteio ainda não foi feito.");
       const alvo = par.data().recebe;
       const [p, pf] = await Promise.all([getDoc(sub(eventId, "participantes", alvo)), getDoc(sub(eventId, "perfis", alvo))]);
@@ -215,31 +264,33 @@ export function criarApi(config) {
       };
     }),
 
-    marcarCompra: proteger(async ({ eventId, comprou }) => {
-      await setDoc(sub(eventId, "compras", uid()), { comprou: !!comprou });
+    marcarCompra: proteger(async ({ eventId, comprou, como }) => {
+      await setDoc(sub(eventId, "compras", como || uid()), { comprou: !!comprou });
       return { ok: true };
     }),
 
-    enviarMensagem: proteger(async ({ eventId, para, texto }) => {
+    enviarMensagem: proteger(async ({ eventId, para, texto, como }) => {
       const t = corta(texto, 500); if (!t) throw new Error("Escreva a mensagem.");
+      const eu = como || uid();
       let alvo, de;
       if (para === "amigo") {
-        const par = await getDoc(sub(eventId, "pares", uid()));
+        const par = await getDoc(sub(eventId, "pares", eu));
         if (!par.exists()) throw new Error("O sorteio ainda não foi feito.");
         alvo = par.data().recebe; de = "quemTirou";
-      } else { alvo = uid(); de = "amigo"; }
+      } else { alvo = eu; de = "amigo"; }
       await setDoc(sub(eventId, "conversas", alvo), { mensagens: arrayUnion({ de, texto: t, em: Date.now() }) }, { merge: true });
       return { ok: true };
     }),
 
-    caixaPostal: proteger(async ({ eventId }) => {
-      const par = await getDoc(sub(eventId, "pares", uid()));
+    caixaPostal: proteger(async ({ eventId, como }) => {
+      const eu = como || uid();
+      const par = await getDoc(sub(eventId, "pares", eu));
       if (!par.exists()) throw new Error("O sorteio ainda não foi feito.");
       const ler = async (id, euSou) => {
         const c = await getDoc(sub(eventId, "conversas", id));
         return (c.exists() ? c.data().mensagens || [] : []).map((m) => ({ texto: m.texto, em: m.em, minha: m.de === euSou }));
       };
-      return { comAmigo: await ler(par.data().recebe, "quemTirou"), comQuemMeTirou: await ler(uid(), "amigo") };
+      return { comAmigo: await ler(par.data().recebe, "quemTirou"), comQuemMeTirou: await ler(eu, "amigo") };
     }),
 
     // Lista os grupos da pessoa com data e situação; grupos excluídos somem da lista.
@@ -282,6 +333,11 @@ export function criarApi(config) {
       const e = await carregar(eventId);
       if (e.organizadorUid === uid()) throw new Error("O organizador não pode sair; se quiser, exclua o grupo.");
       if (e.status !== "aberto") throw new Error("Depois do sorteio não dá mais para sair.");
+      const meu = await getDoc(sub(eventId, "participantes", uid()));
+      for (const dep of (meu.exists() && meu.data().dependentes) || []) {
+        await deleteDoc(sub(eventId, "perfis", dep)).catch(() => {});
+        await deleteDoc(sub(eventId, "participantes", dep)).catch(() => {});
+      }
       await deleteDoc(sub(eventId, "perfis", uid())).catch(() => {});
       await deleteDoc(sub(eventId, "participantes", uid()));
       await updateDoc(doc(db, "usuarios", uid()), { eventos: arrayRemove({ id: eventId, nome: e.nome }) }).catch(() => {});

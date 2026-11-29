@@ -274,3 +274,10 @@ select { max-width: 100%; }
 .grupo-nome, .nome-amigo, h2 { overflow-wrap: anywhere; }
 
 .versao { font-size: var(--fs-12); color: #A8999F; margin: 4px 0 0; }
+
+/* "Ver como" (responsável por crianças / pessoas sem celular) */
+.persona { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px -4px; padding: 8px; border-radius: var(--raio-8); background: var(--ameixa); }
+.persona-rotulo { color: #FFE7D3; font-size: var(--fs-14); font-weight: var(--fw-medium); margin-right: 2px; }
+.persona-op { min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--raio-pill); background: rgba(255,255,255,.15); color: #fff; font: var(--fw-medium) var(--fs-14) var(--fonte); cursor: pointer; }
+.persona-op.ativa { background: #fff; color: var(--ameixa); font-weight: var(--fw-bold); }
+.pessoas .resp { color: var(--ameixa-claro); }

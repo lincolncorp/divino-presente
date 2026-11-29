@@ -57,6 +57,14 @@
   function eu(e, uid) { return e.participantes.find((p) => p.uid === uid); }
   function exigirEu(e, uid) { return eu(e, uid) || erro("Você não está neste amigo secreto."); }
   function amigoDe(e, pid) { return e.pares[pid] || erro("O sorteio ainda não foi feito."); }
+  // "como": agir como um dependente meu (criança / sem celular)
+  function persona(e, u, como) {
+    const me = exigirEu(e, u);
+    if (!como || como === me.id) return me;
+    const p = e.participantes.find((x) => x.id === como);
+    if (!p || p.responsavel !== me.id) erro("Você não é responsável por essa pessoa.");
+    return p;
+  }
 
   const ouvintes = [];
   function uid() {
@@ -86,12 +94,30 @@
       const base = { id: d.eventId, nome: e.nome, valor: e.valor, dataRevelacao: e.dataRevelacao, status: e.status, total: e.participantes.length };
       if (!me) return { ...base, souParticipante: false, acessoRemovido: e.participantes.some((p) => p.uidsAnteriores.includes(u)) };
       const org = e.organizadorUid === u;
+      const dados = (p) => ({ id: p.id, nome: p.nome, dependente: p !== me, desejos: p.desejos || "", oracao: p.oracao || "", faixa: p.faixa || "", roupa: p.roupa || "", calcado: p.calcado || "", tamanhos: p.tamanhos || "", evitar: p.evitar || "", comprou: !!p.comprou, acessoReiniciado: p === me ? me.acessoReiniciado : false });
+      const pessoas = [me, ...e.participantes.filter((p) => p.responsavel === me.id)].map(dados);
+      const nomePid = (pid) => (e.participantes.find((x) => x.id === pid) || {}).nome || "?";
       return {
         ...base, souParticipante: true, souOrganizador: org,
         compraram: org ? e.compraram : undefined,
-        participantes: e.participantes.map((p) => ({ id: p.id, nome: p.nome, aguardandoAcesso: org ? !p.uid : undefined })),
-        eu: { id: me.id, nome: me.nome, desejos: me.desejos, oracao: me.oracao, faixa: me.faixa || "", roupa: me.roupa || "", calcado: me.calcado || "", tamanhos: me.tamanhos || "", evitar: me.evitar || "", comprou: me.comprou, acessoReiniciado: me.acessoReiniciado },
+        participantes: e.participantes.map((p) => ({ id: p.id, nome: p.nome, aguardandoAcesso: org && !p.responsavel ? !p.uid : undefined, responsavel: p.responsavel ? nomePid(p.responsavel) : "", meuDependente: p.responsavel === me.id })),
+        eu: pessoas[0], pessoas,
       };
+    },
+    adicionarDependente(u, d) {
+      const e = ev(d.eventId), me = exigirEu(e, u);
+      if (e.status !== "aberto") erro("Depois do sorteio não dá mais para adicionar pessoas.");
+      const n = String(d.nome || "").trim().slice(0, 40); if (!n) erro("Escreva o nome.");
+      if (e.participantes.filter((p) => p.responsavel === me.id).length >= 4) erro("Cada responsável pode ter até 4 pessoas vinculadas.");
+      const id = "dep_" + rid();
+      e.participantes.push({ id, uid: null, nome: n, responsavel: me.id, desejos: "", oracao: "", comprou: false, uidsAnteriores: [], acessoReiniciado: false });
+      return { id };
+    },
+    removerDependente(u, d) {
+      const e = ev(d.eventId), me = exigirEu(e, u);
+      if (e.status !== "aberto") erro("Depois do sorteio não dá mais para remover.");
+      e.participantes = e.participantes.filter((p) => !(p.id === d.depId && p.responsavel === me.id));
+      return { ok: true };
     },
     entrar(u, d) {
       const e = ev(d.eventId);
@@ -104,7 +130,7 @@
       return { participanteId: p.id };
     },
     salvarPerfil(u, d) {
-      const me = exigirEu(ev(d.eventId), u);
+      const me = persona(ev(d.eventId), u, d.como);
       me.desejos = String(d.desejos || "").slice(0, 600);
       me.oracao = String(d.oracao || "").slice(0, 400);
       me.faixa = ["", "crianca", "adolescente", "adulto", "60mais"].includes(d.faixa) ? d.faixa : "";
@@ -121,23 +147,31 @@
       if (d.refazer) { e.pares = {}; e.conversas = {}; e.participantes.forEach((p) => { p.comprou = false; }); e.compraram = 0; }
       const ids = e.participantes.map((p) => p.id);
       if (ids.length < 3) erro("São necessários pelo menos 3 participantes.");
-      for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+      // um dependente nunca tira o próprio responsável
+      const resp = Object.fromEntries(e.participantes.map((p) => [p.id, p.responsavel || ""]));
+      let ok = false;
+      for (let t = 0; t < 5000 && !ok; t++) {
+        for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+        ok = ids.every((id, i) => resp[id] !== ids[(i + 1) % ids.length]);
+      }
+      if (!ok) erro("Não foi possível sortear com essas pessoas (crianças demais para o mesmo responsável). Adicione mais participantes.");
+      e.pares = {};
       ids.forEach((id, i) => { e.pares[id] = ids[(i + 1) % ids.length]; });
       e.status = "sorteado";
       return { ok: true, total: ids.length };
     },
     meuAmigo(u, d) {
-      const e = ev(d.eventId), me = exigirEu(e, u);
+      const e = ev(d.eventId), me = persona(e, u, d.como);
       const a = e.participantes.find((p) => p.id === amigoDe(e, me.id));
       return { nome: a.nome, desejos: a.desejos, oracao: a.oracao, faixa: a.faixa || "", roupa: a.roupa || "", calcado: a.calcado || "", tamanhos: a.tamanhos || "", evitar: a.evitar || "" };
     },
     marcarCompra(u, d) {
-      const e = ev(d.eventId), me = exigirEu(e, u);
+      const e = ev(d.eventId), me = persona(e, u, d.como);
       if (me.comprou !== !!d.comprou) { me.comprou = !!d.comprou; e.compraram += me.comprou ? 1 : -1; }
       return { ok: true };
     },
     enviarMensagem(u, d) {
-      const e = ev(d.eventId), me = exigirEu(e, u);
+      const e = ev(d.eventId), me = persona(e, u, d.como);
       if (e.status !== "sorteado") erro("O correio abre depois do sorteio.");
       const t = String(d.texto || "").trim().slice(0, 500); if (!t) erro("Escreva a mensagem.");
       let alvo, de;
@@ -146,7 +180,7 @@
       return { ok: true };
     },
     caixaPostal(u, d) {
-      const e = ev(d.eventId), me = exigirEu(e, u), a = amigoDe(e, me.id);
+      const e = ev(d.eventId), me = persona(e, u, d.como), a = amigoDe(e, me.id);
       const ler2 = (id, euSou) => (e.conversas[id] || []).map((m) => ({ texto: m.texto, em: m.em, minha: m.de === euSou }));
       return { comAmigo: ler2(a, "quemTirou"), comQuemMeTirou: ler2(me.id, "amigo") };
     },
@@ -183,7 +217,7 @@
       const e = ev(d.eventId), me = exigirEu(e, u);
       if (e.organizadorUid === u) erro("O organizador não pode sair; se quiser, exclua o grupo.");
       if (e.status !== "aberto") erro("Depois do sorteio não dá mais para sair.");
-      e.participantes = e.participantes.filter((p) => p !== me);
+      e.participantes = e.participantes.filter((p) => p !== me && p.responsavel !== me.id);
       ler().usuarios[u] = (ler().usuarios[u] || []).filter((x) => x !== d.eventId);
       return { ok: true };
     },

@@ -105,6 +105,7 @@ test("correio secreto: pergunta chega anônima e a resposta volta", async ({ pag
   await expect(page.locator("#msgs")).not.toContainText("Éber");
   await page.locator("#fMsg input").fill("Azul!");
   await page.locator("#fMsg button").click();
+  await expect(page.locator(".msg.minha")).toContainText("Azul!");
 
   await serPessoa(page, "organizador");
   await expect(page.locator("#msgs")).toContainText("Azul!");

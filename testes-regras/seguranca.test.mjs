@@ -96,5 +96,57 @@ await t("participante exclui o grupo", assertFails(ev2("x").update({ status: "ca
 await t("organizador exclui o grupo", assertSucceeds(ev2("org2").update({ status: "cancelado", canceladoEm: 1 })));
 await t("entrar em grupo excluído", assertFails(ev2("z").collection("participantes").doc("z").set({ nome: "z", entrouEm: 3 })));
 await t("reabrir grupo excluído", assertFails(ev2("org2").update({ status: "aberto" })));
+// ===== dependentes (crianças / sem celular) =====
+{ const d = db("o3"); const b = d.batch(); const e3 = d.collection("eventos").doc("ev3");
+  b.set(e3, { nome: "G3", valor: "", dataRevelacao: "2026-12-24", organizadorUid: "o3", status: "aberto", rodada: 0 });
+  b.set(e3.collection("participantes").doc("o3"), { nome: "O", entrouEm: 1 }); await b.commit(); }
+const e3 = (u) => db(u).collection("eventos").doc("ev3");
+const p3 = (u, id) => e3(u).collection("participantes").doc(id);
+for (const u of ["r", "x", "y"]) await t("entra no ev3: " + u, assertSucceeds(p3(u, u).set({ nome: u, entrouEm: 2 })));
+async function addDep(u, depId, resp = u, lista = [depId]) {
+  const d = db(u); const b = d.batch(); const ev = d.collection("eventos").doc("ev3");
+  b.update(ev.collection("participantes").doc(u), { dependentes: lista });
+  b.set(ev.collection("participantes").doc(depId), { nome: "Criança", entrouEm: 3, responsavelUid: resp });
+  return b.commit();
+}
+await t("r adiciona dependente", assertSucceeds(addDep("r", "dep_crianca1")));
+await t("x cria dependente em nome de r", assertFails(p3("x", "dep_falso01").set({ nome: "z", entrouEm: 3, responsavelUid: "r" })));
+await t("x cria dependente sem atualizar a lista", assertFails(p3("x", "dep_falso02").set({ nome: "z", entrouEm: 3, responsavelUid: "x" })));
+await t("x 'sequestra' o dependente de r pela lista", assertFails(p3("x", "x").update({ dependentes: ["dep_crianca1"] })));
+await t("não-membro adiciona dependente", assertFails(addDep("nm", "dep_falso03")));
+await t("id de dependente inválido", assertFails(addDep("r", "crianca2", "r", ["dep_crianca1", "crianca2"])));
+await t("mais de 4 dependentes", assertFails(p3("r", "r").update({ dependentes: ["dep_aaaaaa1", "dep_aaaaaa2", "dep_aaaaaa3", "dep_aaaaaa4", "dep_aaaaaa5"] })));
+await t("r adiciona 2º dependente", assertSucceeds(addDep("r", "dep_crianca2", "r", ["dep_crianca1", "dep_crianca2"])));
+{ const d = db("r"); const b = d.batch(); const ev = d.collection("eventos").doc("ev3");
+  b.delete(ev.collection("participantes").doc("dep_crianca2")); b.update(ev.collection("participantes").doc("r"), { dependentes: ["dep_crianca1"] });
+  await t("r remove o 2º dependente antes do sorteio", assertSucceeds(b.commit())); }
+await t("x remove dependente de r", assertFails(p3("x", "dep_crianca1").delete()));
+await t("r troca o vínculo do dependente", assertFails(p3("r", "dep_crianca1").update({ responsavelUid: "x" })));
+await t("r renomeia o dependente", assertSucceeds(p3("r", "dep_crianca1").update({ nome: "Joãozinho" })));
+const perf = { desejos: "bola", oracao: "", faixa: "crianca", roupa: "Infantil 8", calcado: "30", tamanhos: "", evitar: "" };
+await t("r salva desejos do dependente", assertSucceeds(e3("r").collection("perfis").doc("dep_crianca1").set(perf)));
+await t("x salva desejos do dependente de r", assertFails(e3("x").collection("perfis").doc("dep_crianca1").set(perf)));
+await t("x salva perfil", assertSucceeds(e3("x").collection("perfis").doc("x").set({ ...perf, desejos: "livro", faixa: "adulto" })));
+// sorteio: dep→x, x→y, y→r, r→o3, o3→dep
+const pares3 = { dep_crianca1: "x", x: "y", y: "r", r: "o3", o3: "dep_crianca1" };
+{ const d = db("o3"); const b = d.batch(); const ev = d.collection("eventos").doc("ev3");
+  for (const [q, rr] of Object.entries(pares3)) b.set(ev.collection("pares").doc(q), { recebe: rr });
+  b.update(ev, { status: "sorteado", sorteadoEm: 5, rodada: 1 }); await t("sorteio com dependente", assertSucceeds(b.commit())); }
+await t("r vê quem o dependente tirou", assertSucceeds(e3("r").collection("pares").doc("dep_crianca1").get()));
+await t("x vê quem o dependente de r tirou", assertFails(e3("x").collection("pares").doc("dep_crianca1").get()));
+await t("organizador vê par do dependente", assertFails(e3("o3").collection("pares").doc("dep_crianca1").get()));
+await t("r lê perfil de x (o dependente tirou x)", assertSucceeds(e3("r").collection("perfis").doc("x").get()));
+await t("y lê perfil de x (não tirou)", assertFails(e3("y").collection("perfis").doc("x").get()));
+await t("o3 lê perfil do dependente (tirou ele)", assertSucceeds(e3("o3").collection("perfis").doc("dep_crianca1").get()));
+await t("y lê perfil do dependente", assertFails(e3("y").collection("perfis").doc("dep_crianca1").get()));
+const cv = (u, alvo) => e3(u).collection("conversas").doc(alvo);
+await t("r pergunta a x pelo dependente", assertSucceeds(cv("r", "x").set({ mensagens: [{ de: "quemTirou", texto: "tamanho?", em: 1 }] })));
+await t("x responde", assertSucceeds(cv("x", "x").set({ mensagens: [{ de: "quemTirou", texto: "tamanho?", em: 1 }, { de: "amigo", texto: "M", em: 2 }] })));
+await t("o3 pergunta ao dependente", assertSucceeds(cv("o3", "dep_crianca1").set({ mensagens: [{ de: "quemTirou", texto: "cor?", em: 3 }] })));
+await t("r responde pelo dependente", assertSucceeds(cv("r", "dep_crianca1").set({ mensagens: [{ de: "quemTirou", texto: "cor?", em: 3 }, { de: "amigo", texto: "azul", em: 4 }] })));
+await t("y lê conversa do dependente", assertFails(cv("y", "dep_crianca1").get()));
+await t("r marca compra do dependente", assertSucceeds(e3("r").collection("compras").doc("dep_crianca1").set({ comprou: true })));
+await t("x marca compra do dependente", assertFails(e3("x").collection("compras").doc("dep_crianca1").set({ comprou: true })));
+await t("r remove dependente depois do sorteio", assertFails(p3("r", "dep_crianca1").delete()));
 console.log(`OK: ${ok}  FALHAS: ${falhas.length}`); falhas.forEach((f) => console.log(" ✗ " + f));
 await env.cleanup(); process.exit(falhas.length ? 1 : 0);

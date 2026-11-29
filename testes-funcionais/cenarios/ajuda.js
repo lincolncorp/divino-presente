@@ -31,12 +31,14 @@ async function sortear(page) {
   await serPessoa(page, "organizador");
   await page.getByRole("button", { name: /Sortear agora/ }).click();
   await page.locator("[data-resp=sim]").click();
-  await expect(page.getByRole("button", { name: /Toque para ver quem você tirou/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Toque para ver quem .+ tirou/ })).toBeVisible();
 }
 
 /** Quem a pessoa tirou (revela na tela dela). */
 async function quemTirou(page, quem) {
   await serPessoa(page, quem);
+  const eu = page.locator(".persona-op", { hasText: "Eu (" });
+  if (await eu.count()) await eu.click(); // responsável: volta para a própria visão
   await page.getByRole("button", { name: /Toque para ver quem você tirou/ }).click();
   const nome = (await page.locator(".nome-amigo").innerText()).trim();
   return nome;
