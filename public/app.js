@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202611291316";
+  const VERSAO = "202611291332";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -84,7 +84,7 @@
       <div class="ajuda-item"><b>2. Cada um se cadastra</b>
         <p>Mande o link no grupo do WhatsApp. Quem não estiver na lista toca em <b>"Não achou seu nome?"</b> e entra informando como a família o chama.</p></div>
       <div class="ajuda-item"><b>👶 Crianças e quem não tem celular</b>
-        <p>O pai, a mãe ou outro responsável adiciona a pessoa em "Crianças e quem não tem celular". Pelo botão <b>"Ver como"</b>, ele preenche os desejos dela, vê quem ela tirou e cuida do presente. No sorteio, <b>a criança nunca tira o próprio responsável</b>. Na lista aparece assim: "Joãozinho (responsável: Éber)".</p></div>
+        <p>O pai, a mãe ou outro responsável adiciona a pessoa em "Crianças e quem não tem celular". Pelo botão <b>"Ver como"</b>, ele preenche os desejos dela, vê quem ela tirou e cuida do presente. No sorteio, <b>a criança nunca tira o próprio responsável</b>. Na lista aparece assim: "Joãozinho (responsável: Éber)". <b>Não cadastre crianças na sua lista de nomes</b>: deixe o responsável adicionar, para que ela fique ligada a ele.</p></div>
       <div class="ajuda-item"><b>🎲 Sorteio</b>
         <p>Só você, que organiza, sorteia. O botão libera quando todos os nomes da lista tiverem se identificado (ou forem removidos). <b>Nem você vê quem tirou quem</b>: cada um vê só o próprio amigo. Se precisar, dá para refazer o sorteio.</p></div>
       <div class="ajuda-item"><b>✏️ Correções</b>
@@ -93,7 +93,24 @@
         <p>Cada um ora pela pessoa que tirou, conversa pelo correio secreto (anônimo) e marca "já comprei". Use "Compartilhar no grupo" para mandar o versículo do dia.</p></div>
       <div class="linha"><button class="btn" data-resp="sim">Entendi</button></div>
     </div>`;
-  const mostrarAjuda = () => janela(TEXTO_AJUDA);
+  // Ajuda para quem está chegando: achar o nome, preencher, cadastrar filhos
+  const TEXTO_AJUDA_PARTICIPANTE = `
+    <div class="ajuda-texto">
+      <h3>❓ Como participar</h3>
+      <div class="ajuda-item"><b>1. Entre no grupo</b>
+        <p>Se o seu nome aparecer em <b>"Ache seu nome na lista"</b>, toque em <b>"Sou eu"</b>. Se não aparecer, use <b>"Não achou seu nome?"</b> e escreva como a família te chama. Não precisa de senha: você entra com a sua conta Google.</p></div>
+      <div class="ajuda-item"><b>2. Conte o que gostaria de ganhar</b>
+        <p>Em "Meus desejos", escreva algumas ideias de presente. Se quiser, coloque a faixa de idade, os tamanhos (roupa e calçado), o que prefere não ganhar e um pedido de oração. Só quem tirar você vai ver.</p></div>
+      <div class="ajuda-item"><b>👶 Tem filhos ou alguém sem celular?</b>
+        <p>Em <b>"Crianças e quem não tem celular"</b>, adicione o nome de cada um. Mas atenção: <b>se o organizador já cadastrou o nome da criança na lista, não adicione de novo</b>. Avise o organizador para tirar o nome da lista e então adicione por aqui, para ela ficar ligada a você. Depois, no botão <b>"Ver como"</b>, escolha o nome da criança para preencher os desejos dela. No sorteio, <b>a criança nunca tira você</b>.</p></div>
+      <div class="ajuda-item"><b>🎁 Depois do sorteio</b>
+        <p>Toque para ver quem você tirou. Ninguém mais vê, nem o organizador. Ore por essa pessoa, veja os desejos e as ideias de presente e marque <b>"Já comprei"</b>. Pelo correio secreto, você manda mensagens sem dizer quem é. Para ver quem cada criança tirou, use "Ver como".</p></div>
+      <div class="ajuda-item"><b>✏️ Errou alguma coisa?</b>
+        <p>Tocou no nome errado? Peça ao organizador para remover e entre de novo. Os seus desejos você pode mudar quando quiser.</p></div>
+      <div class="linha"><button class="btn" data-resp="sim">Entendi</button></div>
+    </div>`;
+  const mostrarAjuda = (tipo) => janela(tipo === "participante" ? TEXTO_AJUDA_PARTICIPANTE : TEXTO_AJUDA);
+  const botaoAjudaParticipante = `<button class="btn secundario btn-ajuda" type="button" data-ajuda="participante">❓ Como participar</button>`;
 
   const confirmar = (msg, sim = "Confirmar") =>
     janela(`<p>${msg}</p><div class="linha"><button class="btn secundario" data-resp="nao">Cancelar</button><button class="btn" data-resp="sim">${esc(sim)}</button></div>`).then((r) => r === "sim");
@@ -270,6 +287,7 @@
       else if ((ev.vagas || []).length) corpo = `
         <section class="cartao destaque">
           <h3>Ache seu nome na lista 👇</h3>
+          ${botaoAjudaParticipante}
           <p class="pequeno">O organizador já cadastrou os participantes. Toque no seu nome.</p>
           <div class="vagas">${ev.vagas.map((v) => `<button class="btn secundario vaga-btn" data-acao="souEu" data-id="${esc(v.id)}" data-nome="${esc(v.nome)}">Sou eu: <b>${esc(v.nome)}</b></button>`).join("")}</div>
         </section>
@@ -282,6 +300,7 @@
       else corpo = `
         <form class="cartao" id="fEntrar">
           <h3>Participar 🎉</h3>
+          ${botaoAjudaParticipante}
           <label>Seu nome (como a família te chama)<input name="nome" required maxlength="40" value="${esc((usuario.nome || "").split(" ")[0])}"></label>
           <button class="btn grande" type="submit">Entrar no amigo secreto</button>
         </form>`;
@@ -332,6 +351,7 @@
         : `<section class="cartao"><p class="suave">⏳ Aguardando o organizador fazer o sorteio. Volte por este mesmo link depois.</p></section>`);
     } else if (ev.status === "sorteado") {
       partes.push(cartaoRevelacao(ev), cartaoDia(ev), cartaoCompra(ev), cartaoCorreio(), cartaoPerfil(ev));
+      if (!ev.souOrganizador) partes.push(`<section class="cartao"><p class="pequeno">Dúvidas sobre o que fazer agora?</p>${botaoAjudaParticipante}</section>`);
       if (ev.souOrganizador) partes.push(cartaoParticipantes(ev), `
         <section class="cartao">
           <h3>Refazer sorteio</h3>
@@ -363,7 +383,7 @@
   const cartaoConvite = (ev) => `
     <section class="cartao">
       <h3>Convide a família</h3>
-      ${ev.souOrganizador ? `<button class="btn secundario btn-ajuda" type="button" data-ajuda>❓ Como funciona</button>` : ""}
+      ${ev.souOrganizador ? `<button class="btn secundario btn-ajuda" type="button" data-ajuda>❓ Como funciona</button>` : botaoAjudaParticipante}
       <p>Mande o link no grupo do WhatsApp. Cada pessoa entra pelo próprio celular.</p>
       <a class="btn grande whats" target="_blank" rel="noopener" href="${whats(textoConvite(ev))}">💬 Enviar no WhatsApp</a>
       <button class="btn secundario" data-acao="copiar" data-texto="${esc(linkEvento(ev.id))}">Copiar link</button>
@@ -683,7 +703,8 @@
       api.aoMudarLogin((u) => { usuario = u; render(); });
       window.addEventListener("hashchange", () => { if (!memoria()) render(); });
       document.addEventListener("click", (e) => {
-        if (e.target.closest("[data-ajuda]")) { e.preventDefault(); mostrarAjuda(); return; }
+        const bAj = e.target.closest("[data-ajuda]");
+        if (bAj) { e.preventDefault(); mostrarAjuda(bAj.dataset.ajuda); return; }
         const a = memoria() && e.target.closest('a[href^="#/"]');
         if (a) { e.preventDefault(); ir(a.getAttribute("href")); }
       });

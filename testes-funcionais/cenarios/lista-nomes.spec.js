@@ -1,6 +1,6 @@
 // Organizador pré-cadastra os nomes; cada um acha o próprio nome e toca em "Sou eu".
 const { test } = require("@playwright/test");
-const { abrirDemo, serPessoa, semCampoDeSenha, expect } = require("./ajuda");
+const { abrirDemo, serPessoa, sortear, semCampoDeSenha, expect } = require("./ajuda");
 
 async function criarComNomes(page, nomes) {
   await page.getByRole("link", { name: /Início/ }).click();
@@ -104,4 +104,33 @@ test("botão 'Como funciona' explica os dois jeitos e as crianças", async ({ pa
   await serPessoa(page, "tio");
   await page.goto("/?demo#/e/demo1");
   await expect(page.getByRole("button", { name: /Como funciona/ })).toHaveCount(0);
+});
+
+test("quem está chegando tem a ajuda 'Como participar', com filhos e depois do sorteio", async ({ page }) => {
+  await abrirDemo(page);
+  // visitante, ainda fora do grupo
+  await serPessoa(page, "visitante");
+  await page.goto("/?demo#/e/demo1");
+  await page.getByRole("button", { name: /Como participar/ }).click();
+  const janela = page.locator(".janela");
+  await expect(janela).toContainText("Sou eu");
+  await expect(janela).toContainText("Não achou seu nome?");
+  await expect(janela).toContainText("Crianças e quem não tem celular");
+  await expect(janela).toContainText("a criança nunca tira você");
+  await expect(janela).not.toContainText("Você cadastra os nomes"); // não é a ajuda do organizador
+  await janela.getByRole("button", { name: "Entendi" }).click();
+  await expect(janela).toHaveCount(0);
+  // participante comum, antes do sorteio
+  await serPessoa(page, "tio");
+  await page.goto("/?demo#/e/demo1");
+  await page.getByRole("button", { name: /Como participar/ }).click();
+  await expect(page.locator(".janela")).toContainText("Depois do sorteio");
+  await page.locator(".janela").getByRole("button", { name: "Entendi" }).click();
+  // depois do sorteio continua disponível
+  await sortear(page);
+  await serPessoa(page, "ana");
+  await expect(page.getByRole("button", { name: /Como participar/ })).toBeVisible();
+  // o organizador vê a ajuda dele, não a de participante
+  await serPessoa(page, "organizador");
+  await expect(page.getByRole("button", { name: /Como participar/ })).toHaveCount(0);
 });
