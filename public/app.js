@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202611291800";
+  const VERSAO = "202611300900";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -185,11 +185,13 @@
   };
 
   // Confirmação bem visível de que a pessoa entrou no sorteio
-  const boasVindas = (nomeGrupo, nome) => janela(`
+  const listaNomes = (ns) => ns.length < 2 ? ns.join("") : ns.slice(0, -1).join(", ") + " e " + ns[ns.length - 1];
+  const boasVindas = (nomeGrupo, nome, deps = []) => janela(`
     <div class="boas-vindas">
       <div class="bv-icone">🎉</div>
-      <h3>Pronto, ${esc(nome)}!<br>Você entrou no sorteio</h3>
+      <h3>Pronto, ${esc(nome)}!<br>${deps.length ? `Você e ${esc(listaNomes(deps))} entraram no sorteio` : "Você entrou no sorteio"}</h3>
       <p class="bv-grupo">${esc(nomeGrupo)}</p>
+      ${deps.length ? `<p class="bv-deps">👶 <b>${esc(listaNomes(deps))}</b> já ${deps.length > 1 ? "estavam cadastrados e agora estão ligados" : "estava cadastrado(a) e agora está ligado(a)"} a você. <b>Não precisa cadastrar de novo.</b></p>` : ""}
       <p>Agora é só esperar o organizador sortear. Depois, abra este mesmo link para ver quem você tirou.</p>
       <p><b>Enquanto isso:</b> conte o que você gostaria de ganhar. Só quem tirar você vai ver.</p>
       <div class="linha"><button class="btn grande" data-resp="sim">Contar o que eu gostaria de ganhar</button></div>
@@ -197,6 +199,40 @@
 
   const confirmar = (msg, sim = "Confirmar") =>
     janela(`<p>${msg}</p><div class="linha"><button class="btn secundario" data-resp="nao">Cancelar</button><button class="btn" data-resp="sim">${esc(sim)}</button></div>`).then((r) => r === "sim");
+
+  // ---------- nomes repetidos ----------
+  // "João", "joao " e "Joaõ" contam como o mesmo nome; nomes de 5+ letras aceitam 1 letra diferente.
+  const normNome = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  function distancia(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  }
+  const nomesParecidos = (a, b) => {
+    const x = normNome(a), y = normNome(b);
+    if (!x || !y) return false;
+    return x === y || (Math.min(x.length, y.length) >= 5 && distancia(x, y) <= 1);
+  };
+  const quemE = (p) => `<b>${esc(p.nome)}</b>${p.responsavel ? ` <small>(responsável: ${esc(p.responsavel)})</small>` : p.vaga ? ` <small>(cadastrado pelo organizador)</small>` : ""}`;
+  // Pessoas da lista com nome igual ou parecido
+  const iguais = (lista, nome) => (lista || []).filter((p) => nomesParecidos(p.nome, nome));
+  // Pede confirmação quando o nome já existe. true = pode seguir.
+  async function confirmarRepetidos(achados) {
+    if (!achados.length) return true;
+    return confirmar(`⚠️ <b>Esse nome já está na lista:</b><br>${achados.map(([novo, ja]) =>
+      `• ${quemE(ja)}${normNome(novo) !== normNome(ja.nome) ? ` <small>(parecido com "${esc(novo)}")</small>` : ""}`).join("<br>")}
+      <br><br>Se for a mesma pessoa, ela <b>já está no sorteio</b> e não precisa ser cadastrada de novo.<br>Deseja adicionar mesmo assim?`, "Adicionar mesmo assim");
+  }
+  // Pares de nomes parecidos dentro do próprio grupo (para conferir antes do sorteio)
+  function paresParecidos(lista) {
+    const pares = [];
+    for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++)
+      if (nomesParecidos(lista[i].nome, lista[j].nome)) pares.push([lista[i], lista[j]]);
+    return pares;
+  }
 
   async function tentar(fn, botao) {
     const txt = botao && botao.innerHTML;
@@ -299,6 +335,11 @@
   }
 
   async function render(op = {}) {
+    estado.evAtual = null;
+    if (estado.rota !== location.hash) { // trocou de tela: fecha janelas e tour abertos
+      document.querySelectorAll(".fundo, .tour").forEach((f) => f.remove());
+      estado.rota = location.hash;
+    }
     if (pararEscuta) { pararEscuta(); pararEscuta = null; }
     estado.ultimoRender = Date.now();
     if (!op.manterRolagem) window.scrollTo(0, 0);
@@ -479,13 +520,28 @@
         const b = ev2.target.closest("[data-acao=souEu]"); if (!b) return;
         if (!(await confirmar(`Você é <b>${esc(b.dataset.nome)}</b>?`, "Sim, sou eu"))) return;
         const r = await tentar(() => api.vincular({ eventId: id, vagaId: b.dataset.id }), b);
-        if (r) { await boasVindas(ev.nome, r.nome); estado.focarDesejos = true; render(); }
+        if (r) { estado.recemEntrou = r.nome; render(); }
       };
       const f = $("#fEntrar");
       if (f) f.onsubmit = async (e) => {
         e.preventDefault();
+        // Nome igual a um já cadastrado pelo organizador? Provavelmente é a própria pessoa.
+        const mesmo = iguais(ev.vagas, new FormData(f).get("nome"))[0];
+        if (mesmo) {
+          const esc1 = await janela(`<h3>Já tem <b>${esc(mesmo.nome)}</b> na lista</h3>
+            <p>O organizador já cadastrou esse nome. Se for você, toque em <b>"Sim, sou eu"</b> para não ficar repetido no sorteio.</p>
+            <div class="vagas"><button class="btn" data-resp="eu">Sim, sou eu: ${esc(mesmo.nome)}</button>
+            <button class="btn secundario" data-resp="outro">Não, sou outra pessoa</button>
+            <button class="btn texto" data-resp="cancelar">Cancelar</button></div>`);
+          if (esc1 === "cancelar") return;
+          if (esc1 === "eu") {
+            const r = await tentar(() => api.vincular({ eventId: id, vagaId: mesmo.id }), f.querySelector("button"));
+            if (r) { estado.recemEntrou = r.nome; render(); }
+            return;
+          }
+        }
         const r = await tentar(() => api.entrar({ eventId: id, nome: new FormData(f).get("nome") }), f.querySelector("button"));
-        if (r) { await boasVindas(ev.nome, r.nome || new FormData(f).get("nome")); estado.focarDesejos = true; render(); }
+        if (r) { estado.recemEntrou = r.nome || new FormData(f).get("nome"); render(); }
       };
       ligarRodape();
       return;
@@ -493,6 +549,7 @@
 
     // "Ver como": eu ou um dependente meu (criança / sem celular)
     ev.pessoas = ev.pessoas || [ev.eu];
+    estado.evAtual = ev;
     const escolhido = estado.como[ev.id];
     ev.atual = ev.pessoas.find((p) => p.id === escolhido) || ev.eu;
     const partes = [cabecalho];
@@ -522,7 +579,7 @@
       const pendCriancas = ev.participantes.filter((p) => p.esperaResponsavel);
       const pendAdultos = ev.participantes.filter((p) => p.vaga && !p.esperaResponsavel).map((p) => p.nome);
       partes.push(ev.souOrganizador
-        ? `<section class="cartao destaque"><h3>Pronto para sortear?</h3>
+        ? `<section class="cartao destaque" id="prontoSortear"><h3>Pronto para sortear?</h3>
             <p>Espere todos entrarem. Depois do sorteio ninguém mais entra.</p>
             ${pendAdultos.length ? `<p class="aviso-pendente">⏳ Ainda falta se identificar: <b>${pendAdultos.map(esc).join(", ")}</b>. Peça para abrirem o link e tocarem no próprio nome, ou remova da lista.</p>` : ""}
             ${pendCriancas.length ? `<p class="aviso-pendente">👶 Esperando o responsável abrir o link: <b>${pendCriancas.map((p) => `${esc(p.nome)} (${esc(p.responsavel)})`).join(", ")}</b>.</p>` : ""}
@@ -543,7 +600,7 @@
     }
     partes.push(rodape());
     app().innerHTML = partes.join("");
-    if (ev.assumidas && ev.assumidas.length) aviso(`${ev.assumidas.join(", ")} agora ${ev.assumidas.length > 1 ? "estão ligados" : "está ligado(a)"} a você. Use "Ver como" para preencher os desejos.`);
+    pendenciasDaTela(ev);
     if (estado.focarDesejos) {
       estado.focarDesejos = false;
       const alvo = $("#fPerfil");
@@ -554,6 +611,95 @@
     ligarRodape();
     if (ev.status === "sorteado") carregarCorreio(ev.id, ev.atual.id);
     if (ev.status === "sorteado" && estado.revelado[ev.id + ":" + ev.atual.id]) mostrarAmigo(ev);
+  }
+
+  // ---------- depois de desenhar o grupo: boas-vindas, crianças ligadas e tour ----------
+  async function pendenciasDaTela(ev) {
+    const deps = (ev.pessoas || []).filter((p) => p.dependente).map((p) => p.nome);
+    if (estado.recemEntrou) {
+      const nome = estado.recemEntrou; estado.recemEntrou = null;
+      await boasVindas(ev.nome, nome, deps);
+    } else if (ev.assumidas && ev.assumidas.length) {
+      if (ev.souOrganizador) aviso(`${ev.assumidas.join(", ")} agora ${ev.assumidas.length > 1 ? "estão ligados" : "está ligado(a)"} a você. Use "Ver como" para preencher os desejos.`);
+      else {
+        const n = esc(listaNomes(ev.assumidas)), varios = ev.assumidas.length > 1;
+        await janela(`<h3>👶 ${n} já ${varios ? "estão" : "está"} no sorteio</h3>
+          <p>O organizador já cadastrou ${n} e escolheu você como responsável. ${varios ? "Eles já estão ligados" : "Já está ligado(a)"} à sua conta.</p>
+          <p><b>Não precisa cadastrar de novo.</b> Toque em <b>"Ver como"</b> no alto da tela para preencher os desejos.</p>
+          <div class="linha"><button class="btn" data-resp="ok">Entendi</button></div>`);
+      }
+    }
+    tourDoGrupo(ev);
+  }
+
+  // ---------- tour de primeiro acesso ----------
+  const lsLer = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const lsGravar = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  function passosDoTour(ev) {
+    const deps = (ev.pessoas || []).filter((p) => p.dependente).map((p) => p.nome);
+    if (ev.status === "sorteado") return ["dp-tour-sorteio", [
+      ["#revelacao", "🎁 Veja quem você tirou", "Toque no botão longe dos olhares curiosos. Só você vê o seu amigo secreto."],
+      ["#lembretes", "🔔 Lembretes", "Ligue para receber, de manhã, um convite para orar por quem você tirou e, perto da data, um lembrete do presente."],
+      ["#compra", "🛍️ Já comprou?", "Marque aqui quando comprar. O organizador vê só quantos já compraram, nunca quem."],
+      ["#correio", "✉️ Correio secreto", "Pergunte o tamanho ou a cor preferida sem se revelar. Também dá para responder quem tirou você."],
+    ]];
+    if (ev.status !== "aberto") return null;
+    if (ev.souOrganizador) return ["dp-tour-organizador", [
+      ["#convite", "💬 Convide a família", "Mande o link no grupo do WhatsApp. Cada pessoa entra pelo próprio celular, com a conta Google."],
+      ["#fNomes", "➕ Cadastre os nomes (se quiser)", "Escreva um nome por linha e cada um só toca em \"Sou eu\". Para criança, escreva <b>Joãozinho &gt; Mãe dele</b>."],
+      ["#dependentes", "👶 Seus filhos e quem não tem celular", "Adicione aqui quem participa pelo seu celular. Você preenche os desejos e vê quem a pessoa tirou."],
+      ["#fPerfil", "🎁 Seus desejos também", "Você também participa: conte o que gostaria de ganhar e deixe um pedido de oração."],
+      ["#prontoSortear", "🎲 Hora do sorteio", "Quando todos tiverem entrado, toque em Sortear. Nem você vai saber quem tirou quem."],
+    ]];
+    return ["dp-tour-participante", [
+      ["#fPerfil", "📝 O que você gostaria de ganhar?", "Escreva sua lista de desejos, tamanhos e o que não gosta. Só quem tirar você vai ver."],
+      ["#fPerfil textarea[name=oracao]", "🙏 Pedido de oração", "Quem tirar você vai orar por esse pedido todos os dias até a revelação."],
+      deps.length ? [".persona", `👶 Ver como ${esc(listaNomes(deps))}`, `Troque aqui para preencher os desejos de ${esc(listaNomes(deps))}.`] : null,
+      ["#dependentes", "👶 Filhos e quem não tem celular", deps.length ? "Os seus já estão aqui. Só adicione se faltar alguém." : "Se alguém participa pelo seu celular, adicione aqui. Antes, veja se o organizador já não cadastrou."],
+      ["#lembretes", "🔔 Lembretes", "Ligue para ser avisado quando for a hora de orar e de comprar o presente. No máximo um aviso por dia."],
+      ["#estouDentro", "⏳ Agora é esperar", "Quando o organizador sortear, abra este mesmo link para ver quem você tirou."],
+    ].filter(Boolean)];
+  }
+  function tourDoGrupo(ev, forcar = false) {
+    const t = passosDoTour(ev);
+    if (!t) return;
+    const [chave, lista] = t;
+    if (!forcar && (lsLer(chave) || lsLer("dp-tour-off"))) return;
+    const passos = lista.filter(([sel]) => $(sel));
+    if (!passos.length) return;
+    lsGravar(chave, "1");
+    document.querySelectorAll(".tour").forEach((x) => x.remove());
+    let i = 0;
+    const cam = document.createElement("div");
+    cam.className = "tour";
+    cam.innerHTML = `<div class="tour-luz"></div><div class="tour-balao" role="dialog" aria-modal="true"></div>`;
+    document.body.appendChild(cam);
+    const luz = cam.querySelector(".tour-luz"), bal = cam.querySelector(".tour-balao");
+    const posicionar = () => {
+      const el = $(passos[i][0]); if (!el) return;
+      const r = el.getBoundingClientRect(), m = 8, h = innerHeight;
+      const top = Math.max(r.top - m, 4), bottom = Math.min(r.bottom + m, h - 4);
+      Object.assign(luz.style, { top: top + "px", left: Math.max(r.left - m, 4) + "px", width: Math.min(r.width + 2 * m, innerWidth - 8) + "px", height: Math.max(bottom - top, 40) + "px" });
+      bal.classList.toggle("em-cima", r.top > h * 0.5);
+    };
+    const fechar = () => { removeEventListener("resize", posicionar); removeEventListener("scroll", posicionar, true); cam.remove(); };
+    const mostrar = () => {
+      const [sel, titulo, texto] = passos[i];
+      const el = $(sel); if (!el) return avancar();
+      el.scrollIntoView({ block: "start", behavior: "instant" });
+      scrollBy(0, -90);
+      bal.innerHTML = `<p class="tour-passo">${i + 1} de ${passos.length}</p><h4>${titulo}</h4><p>${texto}</p>
+        <div class="linha"><button class="btn texto" data-tour="pular">${i === passos.length - 1 ? "" : "Pular"}</button><button class="btn" data-tour="prox">${i === passos.length - 1 ? "Entendi! 🙌" : "Próximo"}</button></div>`;
+      requestAnimationFrame(posicionar);
+    };
+    const avancar = () => { i++; if (i >= passos.length) fechar(); else mostrar(); };
+    cam.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tour]"); if (!b) return;
+      if (b.dataset.tour === "pular") fechar(); else avancar();
+    });
+    addEventListener("resize", posicionar);
+    addEventListener("scroll", posicionar, true);
+    mostrar();
   }
 
   // ---------- cartões ----------
@@ -568,7 +714,7 @@
   }
 
   const cartaoConvite = (ev) => `
-    <section class="cartao">
+    <section class="cartao" id="convite">
       <h3>Convide a família</h3>
       ${ev.souOrganizador ? `<button class="btn secundario btn-ajuda" type="button" data-ajuda>❓ Como funciona</button>` : botaoAjudaParticipante}
       <p>Mande o link no grupo do WhatsApp. Cada pessoa entra pelo próprio celular.</p>
@@ -625,12 +771,20 @@
   // Crianças e pessoas sem celular, vinculadas a mim
   const cartaoDependentes = (ev) => {
     const meus = ev.pessoas.filter((p) => p.dependente);
+    const idsMeus = new Set(meus.map((p) => p.id));
+    // Quem já está no grupo e é criança / sem celular de outra pessoa, ou nome cadastrado pelo organizador
+    const outros = (ev.participantes || []).filter((p) => !idsMeus.has(p.id) && p.id !== ev.eu.id && (p.responsavel || p.vaga));
     return `
-    <section class="cartao">
+    <section class="cartao" id="dependentes">
       <h3>👶 Crianças e quem não tem celular</h3>
-      <p class="pequeno">Adicione quem vai participar pelo seu celular. Você será o <b>responsável</b>: preenche os desejos, vê quem a pessoa tirou e cuida do presente com ela. No sorteio, ela nunca tira você.</p>
-      ${meus.length ? `<ul class="pessoas">${meus.map((p) => `<li><span>${esc(p.nome)} <em class="resp">(responsável: você)</em></span>
-        <button class="mini perigo" data-acao="remDep" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Remover</button></li>`).join("")}</ul>` : ""}
+      ${meus.length ? `<div class="ja-cadastrado"><p>✅ <b>Já ${meus.length > 1 ? "estão" : "está"} no sorteio e ${meus.length > 1 ? "ligados" : "ligado(a)"} a você:</b></p>
+        <ul class="pessoas">${meus.map((p) => `<li><span>${esc(p.nome)} <em class="resp">(responsável: você)</em></span>
+        <button class="mini perigo" data-acao="remDep" data-id="${esc(p.id)}" data-nome="${esc(p.nome)}">Remover</button></li>`).join("")}</ul>
+        <p class="pequeno">Não precisa cadastrar de novo. Use <b>"Ver como"</b> lá em cima para preencher os desejos.</p></div>` : ""}
+      ${outros.length ? `<div class="ja-no-grupo"><p class="pequeno"><b>Já estão na lista do grupo:</b></p>
+        <ul class="nomes-grupo">${outros.map((p) => `<li>${quemE(p)}</li>`).join("")}</ul>
+        <p class="pequeno">Se a sua criança aparece acima, ela <b>já está cadastrada</b>. Peça ao organizador para escolher você como responsável, em vez de cadastrar outra vez.</p></div>` : ""}
+      <p class="pequeno">${meus.length ? "Falta alguém?" : "Ainda não está na lista?"} Adicione quem vai participar pelo seu celular. Você será o <b>responsável</b>: preenche os desejos, vê quem a pessoa tirou e cuida do presente com ela. No sorteio, ela nunca tira você.</p>
       ${meus.length < 4 ? `<form class="enviar" id="fDep"><input name="nome" maxlength="40" placeholder="Nome (ex.: Joãozinho)" autocomplete="off"><button class="btn" type="submit">Adicionar</button></form>` : `<p class="pequeno">Limite de 4 pessoas por responsável.</p>`}
     </section>`;
   };
@@ -666,7 +820,7 @@
     </section>`;
 
   const cartaoCompra = (ev) => `
-    <section class="cartao">
+    <section class="cartao" id="compra">
       <label class="interruptor"><input type="checkbox" data-acao="comprei" ${ev.atual.comprou ? "checked" : ""}>
         <span>🛍️ Já comprei o presente</span></label>
       <p class="pequeno">O organizador vê só quantos já compraram, nunca quem.</p>
@@ -778,8 +932,24 @@
         catch { await janela(`<p>Copie o link:</p><input class="copiavel" readonly value="${esc(b.dataset.texto)}"><div class="linha"><button class="btn" data-resp="sim">Ok</button></div>`); }
       }
       if (a === "sortear") {
-        const nomes = ev.participantes.map((p) => esc(p.nome)).join(", ");
-        if (!(await confirmar(`Sortear entre <b>${ev.total}</b> pessoas?<br><small>${nomes}</small><br><br>Depois disso ninguém mais entra.`, "Sortear"))) return;
+        const comResp = ev.participantes.filter((p) => p.responsavel);
+        const pares = paresParecidos(ev.participantes);
+        if (comResp.length || pares.length) {
+          // Há crianças / pessoas sem celular ou nomes parecidos: conferir a lista antes
+          const adultos = ev.participantes.filter((p) => !p.responsavel);
+          const r = await janela(`<h3>Confira os nomes antes de sortear</h3>
+            <p class="pequeno">Veja se ninguém foi cadastrado duas vezes (por exemplo, a criança cadastrada por você e de novo pelo responsável).</p>
+            ${pares.length ? `<div class="alerta-repetido"><p>⚠️ <b>Estes nomes parecem repetidos:</b></p><ul>${pares.map(([x, y]) => `<li>${quemE(x)} e ${quemE(y)}</li>`).join("")}</ul>
+              <p class="pequeno">Se for a mesma pessoa, volte e toque em <b>Remover</b> em um deles.</p></div>` : ""}
+            <p><b>Com celular (${adultos.length}):</b></p><ul class="nomes-grupo">${adultos.map((p) => `<li>${esc(p.nome)}</li>`).join("")}</ul>
+            ${comResp.length ? `<p><b>👶 Pelo responsável (${comResp.length}):</b></p><ul class="nomes-grupo">${comResp.map((p) => `<li><b>${esc(p.nome)}</b> <small>(${esc(p.responsavel)})</small></li>`).join("")}</ul>` : ""}
+            <p>Total: <b>${ev.total}</b> pessoas. Depois do sorteio ninguém mais entra.</p>
+            <div class="linha"><button class="btn secundario" data-resp="nao">Voltar e corrigir</button><button class="btn" data-resp="sim">${pares.length ? "Não são repetidos, sortear" : "Conferi, sortear"}</button></div>`);
+          if (r !== "sim") return;
+        } else {
+          const nomes = ev.participantes.map((p) => esc(p.nome)).join(", ");
+          if (!(await confirmar(`Sortear entre <b>${ev.total}</b> pessoas?<br><small>${nomes}</small><br><br>Depois disso ninguém mais entra.`, "Sortear"))) return;
+        }
         const r = await tentar(() => api.sortear({ eventId: ev.id }), b);
         if (r) { aviso("Sorteio feito! 🎉 Avise o grupo."); render(); }
       }
@@ -875,6 +1045,14 @@
     if (fn) fn.onsubmit = async (e) => {
       e.preventDefault();
       const nomes = fn.querySelector("textarea").value.split(/\n|,|;/).map((n) => n.trim()).filter(Boolean);
+      // Nome já na lista ou repetido no próprio texto?
+      const achados = [];
+      nomes.forEach((linha, i) => {
+        const nome = linha.split(">")[0].trim();
+        const ja = iguais(ev.participantes, nome)[0] || nomes.slice(0, i).map((l) => ({ nome: l.split(">")[0].trim() })).find((o) => nomesParecidos(o.nome, nome));
+        if (ja) achados.push([nome, ja]);
+      });
+      if (!(await confirmarRepetidos(achados))) return;
       const r = await tentar(() => api.adicionarNomes({ eventId: ev.id, nomes }), fn.querySelector("button"));
       if (r) { aviso(`${r.total} nome(s) adicionados. Mande o link no grupo!`); avisarSemResponsavel(r.semResponsavel); render(); }
     };
@@ -882,6 +1060,7 @@
     if (fd) fd.onsubmit = async (e) => {
       e.preventDefault();
       const nome = fd.querySelector("input").value.trim(); if (!nome) return;
+      if (!(await confirmarRepetidos(iguais(ev.participantes, nome).map((ja) => [nome, ja])))) return;
       const r = await tentar(() => api.adicionarDependente({ eventId: ev.id, nome }), fd.querySelector("button"));
       if (r) { estado.como[ev.id] = r.id; aviso(`${nome} foi adicionado(a). Agora preencha os desejos dele(a).`); render(); }
     };
@@ -895,10 +1074,12 @@
   }
 
   // ---------- rodapé e demo ----------
-  const rodape = () => `<footer class="rodape"><button class="mini" data-sair>Sair</button><p>Feito com 💛 para abençoar famílias · <a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></p><p class="versao">versão ${VERSAO}</p></footer>`;
+  const rodape = () => `<footer class="rodape">${estado.evAtual && passosDoTour(estado.evAtual) ? `<button class="mini" data-rever-tour>🧭 Ver o passo a passo</button> ` : ""}<button class="mini" data-sair>Sair</button><p>Feito com 💛 para abençoar famílias · <a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></p><p class="versao">versão ${VERSAO}</p></footer>`;
   function ligarRodape() {
     const s = $("[data-sair]");
     if (s) s.addEventListener("click", async (e) => { e.stopPropagation(); await api.sair(); ir("#/"); });
+    const t = $("[data-rever-tour]");
+    if (t) t.addEventListener("click", (e) => { e.stopPropagation(); if (estado.evAtual) tourDoGrupo(estado.evAtual, true); });
   }
 
   function barraDemo() {
@@ -912,7 +1093,7 @@
     b.innerHTML = `<b>Demonstração</b> · ver como:
       <select id="trocaPessoa">${api.pessoas.map((p) => `<option value="${p.uid}" ${p.uid === atual ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select>
       <button id="reiniciaDemo" title="Recomeçar a demonstração">↺</button>`;
-    $("#trocaPessoa").onchange = (e) => { estado.revelado = {}; estado.abaCorreio = "amigo"; api.trocarPessoa(e.target.value); };
+    $("#trocaPessoa").onchange = (e) => { document.querySelectorAll(".fundo, .tour").forEach((f) => f.remove()); estado.revelado = {}; estado.abaCorreio = "amigo"; api.trocarPessoa(e.target.value); };
     $("#reiniciaDemo").onclick = async () => {
       if (await confirmar("Recomeçar a demonstração do zero?", "Recomeçar")) { estado.revelado = {}; api.reiniciarDemo(); ir("#/e/demo1"); }
     };

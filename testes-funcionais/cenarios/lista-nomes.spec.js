@@ -198,3 +198,121 @@ test("organizador escolhe o responsável pelo botão 👶 ao lado do nome", asyn
   await page.locator(".boas-vindas [data-resp=sim]").click();
   await expect(page.locator(".persona-op", { hasText: "Pedrinho" })).toBeVisible();
 });
+
+test("nome repetido: avisa que já está na lista e pergunta se quer continuar", async ({ page }) => {
+  await abrirDemo(page);
+  await criarComNomes(page, ["Tia Rosa", "Joãozinho > Tia Rosa"]);
+  // organizador tenta cadastrar de novo (com outra grafia)
+  await page.locator("#fNomes textarea").fill("joaozinho");
+  await page.locator("#fNomes button").click();
+  const j = page.locator(".janela");
+  await expect(j).toContainText("Esse nome já está na lista");
+  await expect(j).toContainText("Joãozinho");
+  await expect(j).toContainText("responsável: Tia Rosa");
+  await j.locator("[data-resp=nao]").click();
+  await expect(page.locator(".pessoas").last().locator("li", { hasText: /Jo[ãa]ozinho/i })).toHaveCount(1);
+  // e se confirmar, adiciona
+  await page.locator("#fNomes button").click();
+  await page.locator(".janela [data-resp=sim]").click();
+  await expect(page.locator(".pessoas").last().locator("li", { hasText: /Jo[ãa]ozinho/i })).toHaveCount(2);
+});
+
+test("criança pré-cadastrada: responsável vê que já está no sorteio e é avisado se cadastrar de novo", async ({ page }) => {
+  await abrirDemo(page);
+  const link = await criarComNomes(page, ["Tia Rosa", "Joãozinho > Tia Rosa"]);
+  await serPessoa(page, "visitante");
+  await page.goto(link);
+  await page.getByRole("button", { name: /Sou eu: Tia Rosa/ }).click();
+  await page.locator("[data-resp=sim]").click();
+  // aviso claro de que a criança já está cadastrada
+  const bv = page.locator(".boas-vindas");
+  await expect(bv).toContainText("Você e Joãozinho entraram no sorteio");
+  await expect(bv).toContainText("Não precisa cadastrar de novo");
+  await bv.locator("[data-resp=sim]").click();
+  await expect(page.locator(".ja-cadastrado")).toContainText("Joãozinho");
+  // tenta cadastrar de novo pelo cartão de crianças
+  await page.locator("#fDep input").fill("Joaozinho");
+  await page.locator("#fDep button").click();
+  await expect(page.locator(".janela")).toContainText("Esse nome já está na lista");
+  await page.locator(".janela [data-resp=nao]").click();
+  await expect(page.locator(".persona-op", { hasText: /Jo[ãa]ozinho/ })).toHaveCount(1);
+});
+
+test("quem digita um nome que o organizador já cadastrou é levado ao 'Sou eu'", async ({ page }) => {
+  await abrirDemo(page);
+  const link = await criarComNomes(page, ["Tia Rosa", "Primo Lucas"]);
+  await serPessoa(page, "visitante");
+  await page.goto(link);
+  await page.locator("#fEntrar input").fill("tia rosa");
+  await page.locator("#fEntrar button").click();
+  const j = page.locator(".janela");
+  await expect(j).toContainText("Já tem Tia Rosa na lista");
+  await j.locator("[data-resp=eu]").click();
+  await expect(page.locator(".boas-vindas")).toContainText("Tia Rosa");
+  await page.locator(".boas-vindas [data-resp=sim]").click();
+  await serPessoa(page, "organizador");
+  await page.goto(link);
+  await expect(page.locator(".pessoas").last().locator("li", { hasText: "Tia Rosa" })).toHaveCount(1);
+});
+
+test("com criança ou nome parecido, o sorteio pede para conferir os nomes", async ({ page }) => {
+  await abrirDemo(page);
+  await criarComNomes(page, ["Bebê > Você", "Bebe", "Tio Zé"]);
+  // os cadastrados precisam se identificar: remove os pendentes e adiciona dependentes do próprio organizador
+  await page.locator('[data-acao=removerPessoa][data-nome="Bebe"]').click();
+  await page.locator(".janela [data-resp=sim]").click();
+  await page.locator('[data-acao=removerPessoa][data-nome="Tio Zé"]').click();
+  await page.locator(".janela [data-resp=sim]").click();
+  for (const n of ["Bebe", "Lucas"]) {
+    await page.locator("#fDep input").fill(n);
+    await page.locator("#fDep button").click();
+    if (n === "Bebe") await page.locator(".janela [data-resp=sim]").click(); // adicionar mesmo assim
+    await expect(page.locator(".persona-op", { hasText: n })).toBeVisible();
+  }
+  await page.getByRole("button", { name: /Sortear agora/ }).click();
+  const j = page.locator(".janela");
+  await expect(j).toContainText("Confira os nomes antes de sortear");
+  await expect(j).toContainText("parecem repetidos");
+  await expect(j).toContainText("Pelo responsável");
+  await j.locator("[data-resp=nao]").click();
+  await expect(page.getByRole("button", { name: /Sortear agora/ })).toBeVisible();
+});
+
+test("boas-vindas cita a criança ligada ao responsável", async ({ page }) => {
+  await abrirDemo(page);
+  const link = await criarComNomes(page, ["Tia Rosa", "Joãozinho > Tia Rosa", "Lia > Tia Rosa"]);
+  await serPessoa(page, "visitante");
+  await page.goto(link);
+  await page.getByRole("button", { name: /Sou eu: Tia Rosa/ }).click();
+  await page.locator("[data-resp=sim]").click();
+  const bv = page.locator(".boas-vindas");
+  await expect(bv).toContainText("Você e Joãozinho e Lia entraram no sorteio");
+  await expect(bv).toContainText("Não precisa cadastrar de novo");
+  await bv.locator("[data-resp=sim]").click();
+  await expect(page.locator(".janela")).toHaveCount(0); // não repete o aviso das crianças
+});
+
+test("tour de primeiro acesso: aparece uma vez e dá para rever pelo rodapé", async ({ page }) => {
+  await abrirDemo(page);
+  const link = await criarComNomes(page, ["Tia Rosa", "Primo Lucas"]);
+  await page.evaluate(() => localStorage.removeItem("dp-tour-off"));
+  await serPessoa(page, "visitante");
+  await page.goto(link);
+  await page.getByRole("button", { name: /Sou eu: Tia Rosa/ }).click();
+  await page.locator("[data-resp=sim]").click();
+  await page.locator(".boas-vindas [data-resp=sim]").click();
+  const balao = page.locator(".tour-balao");
+  await expect(balao).toContainText("O que você gostaria de ganhar?");
+  await expect(balao).toContainText("1 de");
+  await balao.getByRole("button", { name: "Próximo" }).click();
+  await expect(balao).toContainText("Pedido de oração");
+  await balao.getByRole("button", { name: "Pular" }).click();
+  await expect(page.locator(".tour")).toHaveCount(0);
+  // não aparece de novo sozinho
+  await page.reload();
+  await expect(page.locator("#fPerfil")).toBeVisible();
+  await expect(page.locator(".tour")).toHaveCount(0);
+  // mas dá para rever
+  await page.locator("[data-rever-tour]").click();
+  await expect(page.locator(".tour-balao")).toContainText("1 de");
+});

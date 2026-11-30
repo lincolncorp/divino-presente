@@ -6,6 +6,7 @@ let falhas = 0;
 const ok = (c, m) => { console.log((c ? "✔ " : "✘ ") + m); if (!c) falhas++; };
 async function pessoa(email, nome) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem("dp-tour-off", "1"); } catch {} });
   const pg = await ctx.newPage();
   pg.erros = [];
   pg.on("pageerror", (e) => pg.erros.push(e.message));
@@ -72,7 +73,7 @@ const conv = [];
   ok(await p.locator('input[type="password"]').count() === 0, "nenhum campo de senha");
   ok(await p.getByRole("button", { name: /Sou eu: Netinha/ }).count() === 0, "criança não aparece para 'Sou eu'");
   await p.getByRole("button", { name: /Sou eu: Vó Maria/ }).click(); await p.locator("[data-resp=sim]").click(); await p.waitForTimeout(2000);
-  ok(/Você entrou no sorteio/.test(await p.locator(".boas-vindas").innerText().catch(() => "")), "Vó vê 'Você entrou no sorteio'");
+  ok(/Você e Netinha entraram no sorteio/.test(await p.locator(".boas-vindas").innerText().catch(() => "")), "Vó vê 'Você e Netinha entraram no sorteio'");
   await p.locator(".boas-vindas [data-resp=sim]").click(); await p.waitForTimeout(800);
   ok(await p.locator("#estouDentro").isVisible(), "Vó vê o cartão 'Você está participando'");
   ok(await p.locator(".persona-op", { hasText: "Netinha" }).isVisible(), "Vó assumiu a Netinha (Ver como) no banco real");

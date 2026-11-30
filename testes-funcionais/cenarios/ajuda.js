@@ -10,7 +10,7 @@ async function abrirDemo(page, rota = "#/e/demo1") {
   page.on("pageerror", (e) => erros.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") erros.push(m.text()); });
   await page.goto("/?demo" + rota);
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem("dp-tour-off", "1"); });
   await page.goto("/?demo" + rota);
   await page.reload();
   page.erros = erros;

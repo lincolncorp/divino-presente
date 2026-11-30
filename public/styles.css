@@ -457,3 +457,25 @@ main > .btn.grande, main > .btn:not(.secundario) { background: var(--acento); co
 .aviso-app h3 { font-size: 24px; margin-bottom: 4px; }
 .ideias li { flex-wrap: wrap; }
 .lojas { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Já cadastrados / nomes repetidos */
+.ja-cadastrado{background:rgba(94,154,110,.12);border:1px solid rgba(94,154,110,.45);border-radius:16px;padding:12px 14px;margin:8px 0 12px}
+.ja-cadastrado>p:first-child{margin:0 0 6px}
+.ja-no-grupo{border:1px dashed rgba(127,127,127,.45);border-radius:16px;padding:10px 14px;margin:8px 0 12px}
+.nomes-grupo{list-style:none;padding:0;margin:6px 0;display:flex;flex-wrap:wrap;gap:6px}
+.nomes-grupo li{padding:6px 12px;border-radius:999px;background:rgba(127,127,127,.12);font-size:.95em}
+.alerta-repetido{background:rgba(200,50,58,.1);border:1px solid rgba(200,50,58,.45);border-radius:14px;padding:10px 14px;margin:10px 0}
+.alerta-repetido ul{margin:6px 0;padding-left:18px}
+.janela .vagas{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+
+/* Tour de primeiro acesso */
+.tour{position:fixed;inset:0;z-index:1000}
+.tour-luz{position:fixed;border-radius:18px;box-shadow:0 0 0 9999px rgba(8,20,16,.62);outline:3px solid #E2B04F;transition:all .25s ease;pointer-events:none}
+.tour-balao{position:fixed;left:12px;right:12px;bottom:16px;max-width:480px;margin:0 auto;background:var(--superficie,#fff);color:var(--tinta,#222);border-radius:20px;padding:16px 18px 12px;box-shadow:0 18px 50px rgba(0,0,0,.35);animation:tourEntra .25s ease}
+.tour-balao.em-cima{bottom:auto;top:16px}
+.tour-balao h4{margin:2px 0 6px;font-size:1.15em}
+.tour-balao p{margin:0 0 8px}
+.tour-passo{font-size:.8em;letter-spacing:.08em;text-transform:uppercase;opacity:.65}
+.tour-balao .linha{display:flex;justify-content:space-between;align-items:center;gap:8px}
+@keyframes tourEntra{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.bv-deps{background:rgba(94,154,110,.14);border-radius:12px;padding:8px 12px}
