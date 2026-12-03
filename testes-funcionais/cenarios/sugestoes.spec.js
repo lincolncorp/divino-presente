@@ -88,3 +88,12 @@ test("cada ideia tem Amazon (com a etiqueta) e Mercado Livre, e o aviso de assoc
   await expect(primeira.getByRole("link", { name: "Mercado Livre" })).toBeVisible();
   await expect(page.locator(".aviso-parceiro")).toContainText("Associado da Amazon");
 });
+
+test("no modo demonstração não carrega medição nem mostra aviso de cookies", async ({ page }) => {
+  const pedidos = [];
+  page.on("request", (r) => { if (/googletagmanager|google-analytics/.test(r.url())) pedidos.push(r.url()); });
+  await abrirDemo(page);
+  await expect(page.locator(".aviso-cookies")).toHaveCount(0);
+  expect(pedidos).toEqual([]);
+  expect(await page.evaluate(() => window.Medicao && window.Medicao.ativo)).toBe(false);
+});

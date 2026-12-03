@@ -200,6 +200,9 @@
   const confirmar = (msg, sim = "Confirmar") =>
     janela(`<p>${msg}</p><div class="linha"><button class="btn secundario" data-resp="nao">Cancelar</button><button class="btn" data-resp="sim">${esc(sim)}</button></div>`).then((r) => r === "sim");
 
+  document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("a[data-loja]"); if (a) medir("clique_presente", { loja: a.dataset.loja }); });
+  const medir = (n, p) => { try { window.Medicao && window.Medicao.medir(n, p); } catch {} };
+
   // ---------- nomes repetidos ----------
   // "João", "joao " e "Joaõ" contam como o mesmo nome; nomes de 5+ letras aceitam 1 letra diferente.
   const normNome = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
@@ -463,7 +466,7 @@
       const d = Object.fromEntries(new FormData(e.target));
       d.nomes = String(d.nomes || "").split(/\n|,|;/).map((n) => n.trim()).filter(Boolean);
       const r = await tentar(() => api.criarEvento(d), e.target.querySelector("button"));
-      if (r) { avisarSemResponsavel(r.semResponsavel); ir(`#/e/${r.eventId}`); }
+      if (r) { medir("grupo_criado"); avisarSemResponsavel(r.semResponsavel); ir(`#/e/${r.eventId}`); }
     };
   }
 
@@ -520,7 +523,7 @@
         const b = ev2.target.closest("[data-acao=souEu]"); if (!b) return;
         if (!(await confirmar(`Você é <b>${esc(b.dataset.nome)}</b>?`, "Sim, sou eu"))) return;
         const r = await tentar(() => api.vincular({ eventId: id, vagaId: b.dataset.id }), b);
-        if (r) { estado.recemEntrou = r.nome; render(); }
+        if (r) { medir("entrou_no_grupo"); estado.recemEntrou = r.nome; render(); }
       };
       const f = $("#fEntrar");
       if (f) f.onsubmit = async (e) => {
@@ -536,12 +539,12 @@
           if (esc1 === "cancelar") return;
           if (esc1 === "eu") {
             const r = await tentar(() => api.vincular({ eventId: id, vagaId: mesmo.id }), f.querySelector("button"));
-            if (r) { estado.recemEntrou = r.nome; render(); }
+            if (r) { medir("entrou_no_grupo"); estado.recemEntrou = r.nome; render(); }
             return;
           }
         }
         const r = await tentar(() => api.entrar({ eventId: id, nome: new FormData(f).get("nome") }), f.querySelector("button"));
-        if (r) { estado.recemEntrou = r.nome || new FormData(f).get("nome"); render(); }
+        if (r) { medir("entrou_no_grupo"); estado.recemEntrou = r.nome || new FormData(f).get("nome"); render(); }
       };
       ligarRodape();
       return;
@@ -692,7 +695,7 @@
         <div class="linha"><button class="btn texto" data-tour="pular">${i === passos.length - 1 ? "" : "Pular"}</button><button class="btn" data-tour="prox">${i === passos.length - 1 ? "Entendi! 🙌" : "Próximo"}</button></div>`;
       requestAnimationFrame(posicionar);
     };
-    const avancar = () => { i++; if (i >= passos.length) fechar(); else mostrar(); };
+    const avancar = () => { i++; if (i >= passos.length) { medir("tour_concluido", { tipo: chave.replace("dp-tour-", "") }); fechar(); } else mostrar(); };
     cam.addEventListener("click", (e) => {
       const b = e.target.closest("[data-tour]"); if (!b) return;
       if (b.dataset.tour === "pular") fechar(); else avancar();
@@ -907,7 +910,7 @@
     return `<div class="sugestoes"><p class="ideias-titulo">Ideias que combinam</p>
       <ul class="ideias">${lista.map((s) => `
         <li><span><b>${esc(s.titulo)}</b><small>${s.combinaComDesejo ? "✓ combina com o pedido · " : ""}~R$ ${s.preco}</small></span>
-          <span class="lojas">${s.lojas.map((l) => `<a class="btn secundario pequeno-btn" target="_blank" rel="noopener noreferrer sponsored" referrerpolicy="no-referrer" href="${esc(l.url)}">${esc(l.nome)}</a>`).join("")}</span></li>`).join("")}
+          <span class="lojas">${s.lojas.map((l) => `<a class="btn secundario pequeno-btn" data-loja="${esc(l.nome)}" target="_blank" rel="noopener noreferrer sponsored" referrerpolicy="no-referrer" href="${esc(l.url)}">${esc(l.nome)}</a>`).join("")}</span></li>`).join("")}
       </ul>
       <p class="pequeno aviso-parceiro">Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você. Nenhum dado seu vai no link.${window.Sugestoes.temAmazon ? " Como Associado da Amazon, o Divino Presente ganha com compras qualificadas." : ""}</p>
     </div>`;
@@ -951,7 +954,7 @@
           if (!(await confirmar(`Sortear entre <b>${ev.total}</b> pessoas?<br><small>${nomes}</small><br><br>Depois disso ninguém mais entra.`, "Sortear"))) return;
         }
         const r = await tentar(() => api.sortear({ eventId: ev.id }), b);
-        if (r) { aviso("Sorteio feito! 🎉 Avise o grupo."); render(); }
+        if (r) { medir("sorteio_feito"); aviso("Sorteio feito! 🎉 Avise o grupo."); render(); }
       }
       if (a === "refazer") {
         if (!(await confirmar(`Refazer o sorteio entre <b>${ev.total}</b> pessoas?<br><br>O sorteio atual é apagado do banco, todos recebem um novo amigo, e as mensagens e os "já comprei" são zerados. Avise o grupo depois.`, "Refazer sorteio"))) return;
