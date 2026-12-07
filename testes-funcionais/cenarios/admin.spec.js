@@ -1,0 +1,43 @@
+// Painel do administrador: só o dono do app vê, e só números agregados.
+// Na demonstração, o painel aparece com ?demo&admin (no app real, só para a conta do dono: veja firestore.rules).
+const { test } = require("@playwright/test");
+const { abrirDemo, sortear, expect } = require("./ajuda");
+
+async function abrirComoAdmin(page) {
+  await page.goto("/?demo&admin#/e/demo1");
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem("dp-tour-off", "1"); });
+  await page.reload();
+}
+
+test("quem não é administrador não vê o painel nem entra pela rota", async ({ page }) => {
+  await abrirDemo(page);
+  await expect(page.locator("[data-sair]")).toBeVisible();
+  await expect(page.locator("[data-painel]")).toHaveCount(0);
+  await page.evaluate(() => { location.hash = "#/admin"; });
+  await expect(page.getByRole("heading", { name: /Meus amigos secretos/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Painel/ })).toHaveCount(0);
+});
+
+test("administrador abre o painel pelo rodapé e vê só números", async ({ page }) => {
+  await abrirComoAdmin(page);
+  await page.locator("[data-painel]").click();
+  await expect(page.getByRole("heading", { name: /Painel/ })).toBeVisible();
+  const painel = page.locator("#painel");
+  await expect(painel).toContainText("fizeram login");
+  await expect(painel.locator(".painel-num", { hasText: "grupos criados" }).first()).toContainText("1");
+  await expect(painel.locator(".painel-num", { hasText: "aguardando sorteio" })).toContainText("1");
+  await expect(painel.locator(".painel-num", { hasText: "fizeram o sorteio" })).toContainText("0");
+  // nada de dados pessoais
+  await expect(painel).not.toContainText("Vó Maria");
+  await expect(painel).not.toContainText("@");
+});
+
+test("depois do sorteio, o painel conta o grupo como sorteado", async ({ page }) => {
+  await abrirComoAdmin(page);
+  await sortear(page);
+  await page.evaluate(() => { location.hash = "#/admin"; });
+  const painel = page.locator("#painel");
+  await expect(painel.locator(".painel-num", { hasText: "fizeram o sorteio" })).toContainText("1");
+  await expect(painel.locator(".painel-num", { hasText: "fizeram o sorteio" })).toContainText("100%");
+  await expect(painel.locator(".painel-num", { hasText: "aguardando sorteio" })).toContainText("0");
+});

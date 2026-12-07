@@ -303,6 +303,16 @@
     aoMudarLogin(cb) { ouvintes.push(cb); setTimeout(() => cb(usuario()), 0); },
     async entrarGoogle() { await espera(); ler().logado = true; gravar(); avisar(); },
     async sair() { ler().logado = false; gravar(); avisar(); },
+    // painel do administrador na demonstração: aparece com ?demo&admin, com os números do grupo de exemplo
+    souAdmin: () => !!usuario() && /[?&]admin\b/.test(location.search),
+    async estatisticas() {
+      await espera();
+      const evs = Object.values(ler().eventos || {});
+      const status = { aberto: 0, sorteado: 0, arquivado: 0, cancelado: 0 };
+      evs.forEach((e) => { if (e.status in status) status[e.status]++; });
+      return { usuarios: PESSOAS.filter((p) => p.uid).length, ativos7: 1, grupos: evs.length, status,
+        criados7: evs.length, sorteados7: status.sorteado, em: Date.now() };
+    },
     // lembretes simulados
     async lembretesSuportados() { return true; },
     lembretesEstado() { try { return localStorage.getItem("dp-lembretes-demo") === "sim" ? "ativo" : "inativo"; } catch { return "inativo"; } },

@@ -21,6 +21,13 @@ service cloud.firestore {
     function meuAmigo(e) { return get(/databases/$(database)/documents/eventos/$(e)/pares/$(request.auth.uid)).data.recebe; }
     function txt(v, max) { return v is string && v.size() <= max; }
     function encerrado(e) { return ev(e).status != 'aberto'; }
+    // Administrador do app (painel de estatísticas): só a conta Google do dono, com e-mail verificado.
+    // Ele pode LISTAR (contar) os documentos de topo de "usuarios" e "eventos" e nada além disso:
+    // nenhuma regra de subcoleção (participantes, perfis, pares, conversas, contatos, compras) cita admin().
+    function admin() {
+      return logado() && request.auth.token.get('email', '') == 'lincolncorp@gmail.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
 
     // ----- dependentes -----
     function pDoc(e, id) { return /databases/$(database)/documents/eventos/$(e)/participantes/$(id); }
@@ -57,6 +64,7 @@ service cloud.firestore {
     // Documento privado de cada pessoa: nome, e-mail da conta Google e lista de grupos.
     match /usuarios/{uid} {
       allow read, delete: if logado() && request.auth.uid == uid;
+      allow list: if admin();  // contagem de logins no painel
       allow create, update: if logado() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['email', 'nome', 'ultimoAcesso', 'eventos'])
         && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email);
@@ -72,7 +80,9 @@ service cloud.firestore {
     }
 
     match /eventos/{e} {
-      allow read: if logado();
+      // abrir um grupo pelo link: qualquer pessoa logada; listar/contar todos os grupos: só o administrador
+      allow get: if logado();
+      allow list: if admin();
       allow create: if logado()
         && request.resource.data.organizadorUid == request.auth.uid
         && request.resource.data.status == 'aberto'

@@ -484,3 +484,11 @@ main > .btn.grande, main > .btn:not(.secundario) { background: var(--acento); co
 .aviso-cookies{position:fixed;left:12px;right:12px;bottom:12px;max-width:520px;margin:0 auto;z-index:900;background:var(--superficie,#fff);color:var(--tinta,#222);border-radius:18px;padding:14px 16px 10px;box-shadow:0 14px 40px rgba(0,0,0,.3);font-size:.95em}
 .aviso-cookies p{margin:0 0 8px}
 .aviso-cookies .linha{display:flex;gap:8px;justify-content:flex-end}
+
+/* painel do administrador */
+.painel-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.painel-num { background: var(--neutro-100); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.painel-num b { font-size: 32px; line-height: 1.1; color: var(--ameixa); }
+.painel-num span { font-size: var(--fs-14); color: var(--tinta); }
+.painel-num small { font-size: 12px; color: var(--suave); }
+.painel-rodape { text-align: center; }

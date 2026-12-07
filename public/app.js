@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202611300900";
+  const VERSAO = "202612071100";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -261,6 +261,7 @@
     if (h[0] === "e" && h[1] && h[2] === "acesso" && h[3]) return { tela: "acesso", id: h[1], token: h[3] };
     if (h[0] === "e" && h[1]) return { tela: "evento", id: h[1] };
     if (h[0] === "criar") return { tela: "criar" };
+    if (h[0] === "admin" || (!h[0] && /[?&]admin\b/.test(location.search))) return { tela: "admin" };
     return { tela: "inicio" };
   }
 
@@ -355,6 +356,7 @@
     if (r.tela === "criar") return telaCriar();
     if (r.tela === "evento") return telaEvento(r.id);
     if (r.tela === "acesso") return telaAcesso(r.id, r.token);
+    if (r.tela === "admin" && souAdmin()) return telaAdmin();
     return telaInicio();
   }
 
@@ -1076,8 +1078,45 @@
     };
   }
 
+  // ---------- painel do administrador (só números agregados) ----------
+  const souAdmin = () => !!(api && api.souAdmin && api.souAdmin());
+  async function telaAdmin() {
+    const n = (v) => Number(v || 0).toLocaleString("pt-BR");
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "—");
+    app().innerHTML = `
+      <header class="topo"><a href="#/" class="voltar">‹ Início</a><h2>📊 Painel</h2>
+        <p class="suave pequeno">Só números do app inteiro. Nenhum nome, desejo, pedido de oração ou sorteio é lido.</p></header>
+      <div id="painel"><div class="carregando"><div class="giro"></div></div></div>
+      ${rodape()}`;
+    ligarRodape();
+    const r = await tentar(() => api.estatisticas());
+    const alvo = $("#painel"); if (!alvo) return;
+    if (!r) { alvo.innerHTML = `<section class="cartao alerta"><h3>Não consegui carregar os números</h3><p>Confira a internet e tente de novo.</p><button class="btn" data-acao="recarregar">Tentar de novo</button></section>`; alvo.onclick = (e) => { if (e.target.closest("[data-acao=recarregar]")) render(); }; return; }
+    const st = r.status || {};
+    const sortearam = (st.sorteado || 0) + (st.arquivado || 0);
+    const validos = (r.grupos || 0) - (st.cancelado || 0);
+    const num = (rotulo, valor, extra = "") => `<div class="painel-num"><b>${valor}</b><span>${rotulo}</span>${extra ? `<small>${extra}</small>` : ""}</div>`;
+    alvo.innerHTML = `
+      <section class="cartao"><h3>Pessoas</h3><div class="painel-grade">
+        ${num("fizeram login", n(r.usuarios))}
+        ${num("entraram nos últimos 7 dias", n(r.ativos7))}</div></section>
+      <section class="cartao"><h3>Grupos</h3><div class="painel-grade">
+        ${num("grupos criados", n(r.grupos))}
+        ${num("fizeram o sorteio", n(sortearam), `${pct(sortearam, validos)} dos grupos não excluídos`)}
+        ${num("aguardando sorteio", n(st.aberto))}
+        ${num("sorteados", n(st.sorteado))}
+        ${num("revelados (encerrados)", n(st.arquivado))}
+        ${num("excluídos", n(st.cancelado))}</div></section>
+      <section class="cartao"><h3>Últimos 7 dias</h3><div class="painel-grade">
+        ${num("grupos criados", n(r.criados7))}
+        ${num("sorteios feitos", n(r.sorteados7))}</div></section>
+      <p class="pequeno suave painel-rodape">Atualizado às ${new Date(r.em || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} ·
+        <button class="mini" data-acao="recarregar">↻ Atualizar</button></p>`;
+    alvo.onclick = (e) => { if (e.target.closest("[data-acao=recarregar]")) render(); };
+  }
+
   // ---------- rodapé e demo ----------
-  const rodape = () => `<footer class="rodape">${estado.evAtual && passosDoTour(estado.evAtual) ? `<button class="mini" data-rever-tour>🧭 Ver o passo a passo</button> ` : ""}<button class="mini" data-sair>Sair</button><p>Feito com 💛 para abençoar famílias · <a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></p><p class="versao">versão ${VERSAO}</p></footer>`;
+  const rodape = () => `<footer class="rodape">${estado.evAtual && passosDoTour(estado.evAtual) ? `<button class="mini" data-rever-tour>🧭 Ver o passo a passo</button> ` : ""}${souAdmin() ? `<a class="mini" href="#/admin" data-painel>📊 Painel</a> ` : ""}<button class="mini" data-sair>Sair</button><p>Feito com 💛 para abençoar famílias · <a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></p><p class="versao">versão ${VERSAO}</p></footer>`;
   function ligarRodape() {
     const s = $("[data-sair]");
     if (s) s.addEventListener("click", async (e) => { e.stopPropagation(); await api.sair(); ir("#/"); });

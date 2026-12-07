@@ -10,7 +10,7 @@ import {
 import {
   initializeFirestore, doc, getDoc, getDocFromServer, getDocs, setDoc, collection, writeBatch,
   serverTimestamp, query, orderBy, where, arrayUnion, arrayRemove, deleteDoc, updateDoc,
-  connectFirestoreEmulator, onSnapshot,
+  connectFirestoreEmulator, onSnapshot, getCountFromServer, Timestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getMessaging, getToken, deleteToken, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
@@ -20,6 +20,8 @@ const VAPID = "BGEleFkczpt1-fuPxId2Uk8pDuFWiXLwL2mRokzRTLaNWa0r1gDt_W5h78Tszq6Bv
 const FAIXAS = ["", "crianca", "adolescente", "adulto", "60mais"];
 const ROUPAS = ["PP", "P", "M", "G", "GG", "XG", "XGG", ...["2", "4", "6", "8", "10", "12", "14", "16"].map((n) => "Infantil " + n)];
 const DIAS_ATE_APAGAR = 30;
+// Dono do app: só esta conta vê o painel de estatísticas (as regras do Firestore conferem o mesmo e-mail).
+const ADMIN_EMAIL = "lincolncorp@gmail.com";
 
 // Sorteio em ciclo único (ninguém tira a si mesmo) respeitando restrições:
 // um dependente nunca tira o próprio responsável (senão o responsável descobriria quem o tirou).
@@ -180,6 +182,22 @@ export function criarApi(config) {
       }
     },
     sair: () => signOut(auth),
+
+    // ---------- painel do administrador: só contagens (nenhum documento é aberto) ----------
+    souAdmin: () => !!(auth.currentUser && auth.currentUser.emailVerified && auth.currentUser.email === ADMIN_EMAIL),
+    estatisticas: proteger(async () => {
+      if (!api.souAdmin()) throw new Error("Você não tem acesso a isso.");
+      const conta = async (q) => (await getCountFromServer(q)).data().count;
+      const evs = collection(db, "eventos"), us = collection(db, "usuarios");
+      const semana = Timestamp.fromMillis(Date.now() - 7 * 864e5);
+      const st = (v) => conta(query(evs, where("status", "==", v)));
+      const [usuarios, ativos7, grupos, aberto, sorteado, arquivado, cancelado, criados7, sorteados7] = await Promise.all([
+        conta(us), conta(query(us, where("ultimoAcesso", ">=", semana))),
+        conta(evs), st("aberto"), st("sorteado"), st("arquivado"), st("cancelado"),
+        conta(query(evs, where("criadoEm", ">=", semana))), conta(query(evs, where("sorteadoEm", ">=", semana))),
+      ]);
+      return { usuarios, ativos7, grupos, status: { aberto, sorteado, arquivado, cancelado }, criados7, sorteados7, em: Date.now() };
+    }),
 
     criarEvento: proteger(async (d) => {
       const nome = corta(d.nome, 60), meuNome = corta(d.meuNome, 40), dataRevelacao = corta(d.dataRevelacao, 10);

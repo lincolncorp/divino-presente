@@ -1,0 +1,7 @@
+{
+  "name": "divino-presente-estatisticas",
+  "private": true,
+  "type": "module",
+  "scripts": { "contar": "node contar.mjs" },
+  "dependencies": { "firebase-admin": "^12.7.0" }
+}
