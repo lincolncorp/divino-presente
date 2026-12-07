@@ -183,20 +183,20 @@ export function criarApi(config) {
     },
     sair: () => signOut(auth),
 
-    // ---------- painel do administrador: só contagens (nenhum documento é aberto) ----------
+    // ---------- painel do administrador: só contagens de grupos (nenhum documento é aberto) ----------
+    // Usa só o que as regras atuais já permitem (listar "eventos"). Logins: ver no console do Firebase (Authentication).
     souAdmin: () => !!(auth.currentUser && auth.currentUser.emailVerified && auth.currentUser.email === ADMIN_EMAIL),
     estatisticas: proteger(async () => {
       if (!api.souAdmin()) throw new Error("Você não tem acesso a isso.");
       const conta = async (q) => (await getCountFromServer(q)).data().count;
-      const evs = collection(db, "eventos"), us = collection(db, "usuarios");
+      const evs = collection(db, "eventos");
       const semana = Timestamp.fromMillis(Date.now() - 7 * 864e5);
       const st = (v) => conta(query(evs, where("status", "==", v)));
-      const [usuarios, ativos7, grupos, aberto, sorteado, arquivado, cancelado, criados7, sorteados7] = await Promise.all([
-        conta(us), conta(query(us, where("ultimoAcesso", ">=", semana))),
+      const [grupos, aberto, sorteado, arquivado, cancelado, criados7, sorteados7] = await Promise.all([
         conta(evs), st("aberto"), st("sorteado"), st("arquivado"), st("cancelado"),
         conta(query(evs, where("criadoEm", ">=", semana))), conta(query(evs, where("sorteadoEm", ">=", semana))),
       ]);
-      return { usuarios, ativos7, grupos, status: { aberto, sorteado, arquivado, cancelado }, criados7, sorteados7, em: Date.now() };
+      return { grupos, status: { aberto, sorteado, arquivado, cancelado }, criados7, sorteados7, em: Date.now() };
     }),
 
     criarEvento: proteger(async (d) => {

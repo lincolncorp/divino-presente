@@ -310,7 +310,7 @@
       const evs = Object.values(ler().eventos || {});
       const status = { aberto: 0, sorteado: 0, arquivado: 0, cancelado: 0 };
       evs.forEach((e) => { if (e.status in status) status[e.status]++; });
-      return { usuarios: PESSOAS.filter((p) => p.uid).length, ativos7: 1, grupos: evs.length, status,
+      return { grupos: evs.length, status,
         criados7: evs.length, sorteados7: status.sorteado, em: Date.now() };
     },
     // lembretes simulados

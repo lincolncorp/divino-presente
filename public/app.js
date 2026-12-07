@@ -1086,6 +1086,9 @@
     app().innerHTML = `
       <header class="topo"><a href="#/" class="voltar">‹ Início</a><h2>📊 Painel</h2>
         <p class="suave pequeno">Só números do app inteiro. Nenhum nome, desejo, pedido de oração ou sorteio é lido.</p></header>
+      <section class="cartao"><h3>Pessoas (logins)</h3>
+        <p class="pequeno">Quantas pessoas já entraram, e quando, fica no console do Firebase, em Authentication › Usuários.</p>
+        <a class="btn secundario" href="https://console.firebase.google.com/project/divino-presente/authentication/users" target="_blank" rel="noopener" data-logins>Ver logins no console do Firebase</a></section>
       <div id="painel"><div class="carregando"><div class="giro"></div></div></div>
       ${rodape()}`;
     ligarRodape();
@@ -1097,9 +1100,6 @@
     const validos = (r.grupos || 0) - (st.cancelado || 0);
     const num = (rotulo, valor, extra = "") => `<div class="painel-num"><b>${valor}</b><span>${rotulo}</span>${extra ? `<small>${extra}</small>` : ""}</div>`;
     alvo.innerHTML = `
-      <section class="cartao"><h3>Pessoas</h3><div class="painel-grade">
-        ${num("fizeram login", n(r.usuarios))}
-        ${num("entraram nos últimos 7 dias", n(r.ativos7))}</div></section>
       <section class="cartao"><h3>Grupos</h3><div class="painel-grade">
         ${num("grupos criados", n(r.grupos))}
         ${num("fizeram o sorteio", n(sortearam), `${pct(sortearam, validos)} dos grupos não excluídos`)}

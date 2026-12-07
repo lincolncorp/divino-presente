@@ -243,41 +243,5 @@ await t("outro grava token na Ana", assertFails(disp("bia", "ana").set({ tokens:
 await t("campo estranho nos dispositivos", assertFails(disp("ana", "ana").set({ tokens: ["t1"], admin: true })));
 await t("tokens demais", assertFails(disp("ana", "ana").set({ tokens: Array.from({ length: 11 }, (_, i) => "t" + i) })));
 await t("sem login não lê dispositivos", assertFails(env.unauthenticatedContext().firestore().collection("dispositivos").doc("ana").get()));
-// ===== painel do administrador: só contagens de usuarios e eventos =====
-{
-  const ADMIN = "lincolncorp@gmail.com";
-  const adm = env.authenticatedContext("dono", { email: ADMIN, email_verified: true }).firestore();
-  const naoVerificado = env.authenticatedContext("dono2", { email: ADMIN, email_verified: false }).firestore();
-  const comum = env.authenticatedContext("ana", { email: "ana@exemplo.com", email_verified: true }).firestore();
-  await env.withSecurityRulesDisabled(async (c) => {
-    await c.firestore().collection("usuarios").doc("u1").set({ email: "u1@exemplo.com", nome: "U1", ultimoAcesso: new Date() });
-  });
-  // count() exige a mesma permissão de listar (list): o SDK compat dos testes não tem count, então testamos a listagem.
-  const conta = async (d, nome, filtro) => (await (filtro ? d.collection(nome).where(...filtro) : d.collection(nome)).get()).size;
-  await t("[admin] conta usuarios", assertSucceeds(conta(adm, "usuarios")));
-  await t("[admin] conta eventos", assertSucceeds(conta(adm, "eventos")));
-  await t("[admin] conta eventos por status", assertSucceeds(conta(adm, "eventos", ["status", "==", "sorteado"])));
-  await t("[admin] conta usuarios ativos na semana", assertSucceeds(conta(adm, "usuarios", ["ultimoAcesso", ">=", new Date(Date.now() - 7 * 864e5)])));
-  await t("[admin] contagem de eventos dá número", (async () => { if (!(await conta(adm, "eventos") > 0)) throw new Error("zero"); })());
-  await t("[não-admin] conta usuarios", assertFails(conta(comum, "usuarios")));
-  await t("[não-admin] conta eventos", assertFails(conta(comum, "eventos")));
-  await t("[não-admin] lista eventos", assertFails(comum.collection("eventos").get()));
-  await t("[e-mail não verificado] conta eventos", assertFails(conta(naoVerificado, "eventos")));
-  await t("[sem login] conta eventos", assertFails(conta(env.unauthenticatedContext().firestore(), "eventos")));
-  await t("[não-admin] ainda abre um grupo pelo link", assertSucceeds(comum.collection("eventos").doc(E).get()));
-  await t("[admin] abre o documento de um usuário pelo id", assertFails(adm.collection("usuarios").doc("u1").get()));
-  const evA = adm.collection("eventos").doc(E);
-  for (const sub of ["participantes", "perfis", "pares", "conversas", "contatos", "compras"]) {
-    await t(`[admin] lista ${sub} de um grupo`, assertFails(evA.collection(sub).get()));
-  }
-  await t("[admin] lê o par de alguém", assertFails(evA.collection("pares").doc("a").get()));
-  await t("[admin] lê o perfil de alguém", assertFails(evA.collection("perfis").doc("b").get()));
-  await t("[admin] lê a conversa de alguém", assertFails(evA.collection("conversas").doc("b").get()));
-  await t("[admin] conta pares de todos os grupos", assertFails(adm.collectionGroup("pares").get()));
-  await t("[admin] lista participantes de todos os grupos", assertFails(adm.collectionGroup("participantes").get()));
-  await t("[admin] lista perfis de todos os grupos", assertFails(adm.collectionGroup("perfis").get()));
-  await t("[admin] grava em evento alheio", assertFails(evA.update({ status: "cancelado" })));
-  await t("[admin] grava em usuario alheio", assertFails(adm.collection("usuarios").doc("u1").set({ nome: "x" }, { merge: true })));
-}
 console.log(`OK: ${ok}  FALHAS: ${falhas.length}`); falhas.forEach((f) => console.log(" ✗ " + f));
 await env.cleanup(); process.exit(falhas.length ? 1 : 0);

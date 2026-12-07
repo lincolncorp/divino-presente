@@ -23,7 +23,8 @@ test("administrador abre o painel pelo rodapé e vê só números", async ({ pag
   await page.locator("[data-painel]").click();
   await expect(page.getByRole("heading", { name: /Painel/ })).toBeVisible();
   const painel = page.locator("#painel");
-  await expect(painel).toContainText("fizeram login");
+  // logins: não se consulta o banco, só um link para o console do Firebase (Authentication > Usuários)
+  await expect(page.locator("[data-logins]")).toHaveAttribute("href", /console\.firebase\.google\.com\/project\/divino-presente\/authentication\/users/);
   await expect(painel.locator(".painel-num", { hasText: "grupos criados" }).first()).toContainText("1");
   await expect(painel.locator(".painel-num", { hasText: "aguardando sorteio" })).toContainText("1");
   await expect(painel.locator(".painel-num", { hasText: "fizeram o sorteio" })).toContainText("0");
