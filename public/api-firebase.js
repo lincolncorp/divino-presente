@@ -111,10 +111,12 @@ export function criarApi(config) {
 
   // nomes pré-cadastrados pelo organizador (cada um vira uma "vaga" até a pessoa se vincular).
   // Uma vaga pode indicar um responsável (criança / sem celular): quando ele entrar, ela vira dependente dele.
-  async function criarVagas(eventId, entradas) {
-    const lista = await getDocs(collection(db, "eventos", eventId, "participantes"));
+  // "existentes": participantes já conhecidos ({id, nome, ...}). Num grupo recém-criado só há o organizador,
+  // então quem cria o grupo passa essa lista e a leitura de participantes no servidor é dispensada.
+  async function criarVagas(eventId, entradas, existentes) {
+    const lista = existentes || (await getDocs(collection(db, "eventos", eventId, "participantes"))).docs.map((p) => ({ id: p.id, ...p.data() }));
     const porNome = {};
-    lista.docs.forEach((p) => { const x = p.data(); if (!x.responsavelUid && !x.responsavel) porNome[(x.nome || "").toLowerCase()] = p.id; });
+    lista.forEach((x) => { if (!x.responsavelUid && !x.responsavel) porNome[(x.nome || "").toLowerCase()] = x.id; });
     const novas = entradas.map((en) => ({ ...en, id: novoId("vaga_") }));
     novas.forEach((n) => { if (!n.resp) porNome[n.nome.toLowerCase()] ??= n.id; });
     const semResponsavel = [];
@@ -207,12 +209,14 @@ export function criarApi(config) {
       b.set(ref, { nome, valor: corta(d.valor, 30), dataRevelacao, organizadorUid: uid(), status: "aberto", rodada: 0, criadoEm: serverTimestamp() });
       b.set(sub(ref.id, "participantes", uid()), { nome: meuNome, entrouEm: serverTimestamp() });
       await b.commit();
-      await gravarContato(ref.id);
+      // Depois que o grupo existe, o resto é independente: contato, nomes da lista e "meus grupos" em paralelo.
       const nomes = lerEntradas(d.nomes).filter((n) => n.nome.toLowerCase() !== meuNome.toLowerCase());
-      let semResponsavel = [];
-      if (nomes.length) ({ semResponsavel } = await criarVagas(ref.id, nomes));
-      await registrar(ref.id, nome);
-      return { eventId: ref.id, semResponsavel };
+      const [, vagas] = await Promise.all([
+        gravarContato(ref.id),
+        nomes.length ? criarVagas(ref.id, nomes, [{ id: uid(), nome: meuNome }]) : { semResponsavel: [] },
+        registrar(ref.id, nome),
+      ]);
+      return { eventId: ref.id, semResponsavel: vagas.semResponsavel };
     }),
 
     // ---------- lembretes (notificações) ----------

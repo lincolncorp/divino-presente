@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612071500";
+  const VERSAO = "202612071700";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -237,9 +237,9 @@
     return pares;
   }
 
-  async function tentar(fn, botao) {
+  async function tentar(fn, botao, esperando = "Aguarde…") {
     const txt = botao && botao.innerHTML;
-    if (botao) { botao.disabled = true; botao.innerHTML = "Aguarde…"; }
+    if (botao) { botao.disabled = true; botao.innerHTML = esperando; }
     try { return await fn(); }
     catch (e) { aviso(e.message || "Algo deu errado.", "erro"); return undefined; }
     finally { if (botao && document.body.contains(botao)) { botao.disabled = false; botao.innerHTML = txt; } }
@@ -468,7 +468,7 @@
       e.preventDefault();
       const d = Object.fromEntries(new FormData(e.target));
       d.nomes = String(d.nomes || "").split(/\n|,|;/).map((n) => n.trim()).filter(Boolean);
-      const r = await tentar(() => api.criarEvento(d), e.target.querySelector("button"));
+      const r = await tentar(() => api.criarEvento(d), e.target.querySelector("button[type=submit]"), "Criando seu grupo…");
       if (r) { medir("grupo_criado"); avisarSemResponsavel(r.semResponsavel); ir(`#/e/${r.eventId}`); }
     };
   }
