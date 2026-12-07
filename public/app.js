@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612071100";
+  const VERSAO = "202612071500";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -418,6 +418,7 @@
         <h1 class="hero-titulo">Olá${primeiro ? ", " + esc(primeiro) : ""}!</h1>
         <p class="conta">Conectado como <b>${esc(usuario.email || usuario.nome || "")}</b></p></header>
       ${avisoApp()}
+      ${evs.map((e) => cartaoFaltaSortear(e, true)).join("")}
       ${evs.length ? `
         <section class="cartao">
           <h3>Meus amigos secretos (${evs.length})</h3>
@@ -565,6 +566,7 @@
       <button class="btn secundario" data-acao="vistoAviso">Entendi</button></section>`);
 
     if (ev.status === "aberto") {
+      partes.push(cartaoFaltaSortear(ev));
       if (!ev.souOrganizador) partes.push(`
         <section class="cartao confirmado" id="estouDentro">
           <h3>✅ Você está participando!</h3>
@@ -713,6 +715,54 @@
     const [ref, txt] = versiculoDoDia();
     return `✨ Vamos fazer o *${ev.nome}*!\n▸ Revelação: ${fmtData(ev.dataRevelacao)}${ev.valor ? `\n▸ Valor: ${valorTexto(ev.valor)}` : ""}\n\nEntre pelo link, coloque seu nome e o que gostaria de ganhar:\n${linkEvento(ev.id)}\n\n✝ "${txt}" (${ref})`;
   }
+  // Lembrete para quem ainda não entrou no grupo (o organizador reenvia no WhatsApp).
+  function textoLembreteConvite(ev) {
+    const n = diasAte(ev.dataRevelacao);
+    const quando = n > 1 ? `Faltam ${n} dias para a revelação` : n === 1 ? "A revelação é amanhã" : "A revelação está chegando";
+    return `⏳ *${ev.nome}*
+${quando} e o sorteio ainda não foi feito!
+
+Quem ainda não entrou, toque no link, coloque seu nome e o que gostaria de ganhar:
+${linkEvento(ev.id)}
+
+Assim que todos entrarem, eu faço o sorteio. 🎁`;
+  }
+  // Aviso "falta sortear": aparece no app para o organizador de grupo aberto, mesmo sem lembretes ligados.
+  // "Lembrar amanhã" esconde só até o dia seguinte.
+  const chaveFaltaSortear = (id) => "dp-falta-sortear-" + id;
+  function faltaSortearEscondido(id) {
+    try { return localStorage.getItem(chaveFaltaSortear(id)) === new Date().toISOString().slice(0, 10); } catch { return false; }
+  }
+  function esconderFaltaSortear(id) {
+    try { localStorage.setItem(chaveFaltaSortear(id), new Date().toISOString().slice(0, 10)); } catch {}
+  }
+  function cartaoFaltaSortear(ev, noInicio = false) {
+    if (ev.status !== "aberto" || !ev.souOrganizador || faltaSortearEscondido(ev.id)) return "";
+    const n = ev.dataRevelacao ? diasAte(ev.dataRevelacao) : null;
+    const prazo = n == null ? "" : n > 1 ? `Faltam <b>${n} dias</b> para a revelação.` : n === 1 ? "A revelação é <b>amanhã</b>." : n === 0 ? "A revelação é <b>hoje</b>." : "";
+    let situacao = "", pronto = false;
+    if (!noInicio) {
+      const pendAdultos = (ev.participantes || []).filter((p) => p.vaga && !p.esperaResponsavel).map((p) => p.nome);
+      if (pendAdultos.length) situacao = `Ainda falta entrar: <b>${pendAdultos.map(esc).join(", ")}</b>.`;
+      else if ((ev.total || 0) < 3) situacao = `Só ${ev.total || 0} ${ev.total === 1 ? "pessoa entrou" : "pessoas entraram"}. São necessárias pelo menos 3.`;
+      else { situacao = `<b>${ev.total} pessoas</b> já entraram.`; pronto = !(ev.pendentes || []).length; }
+    }
+    return `
+      <section class="cartao destaque falta-sortear" data-falta-sortear="${esc(ev.id)}">
+        <h3>⏳ Falta fazer o sorteio${noInicio ? ` de <i>${esc(ev.nome)}</i>` : ""}</h3>
+        <p>${prazo} ${situacao}</p>
+        <p class="pequeno">Reenvie o link no grupo da família para quem ainda não entrou. ${pronto ? "Se já estão todos, pode sortear agora." : "Quando todos entrarem, é só sortear."}</p>
+        <a class="btn grande whats" target="_blank" rel="noopener" href="${whats(textoLembreteConvite(ev))}" data-reenviar>💬 Reenviar o link no WhatsApp</a>
+        ${noInicio ? `<a class="btn secundario" href="#/e/${esc(ev.id)}">🎲 Abrir e sortear</a>` : pronto ? `<button class="btn secundario" data-acao="irSortear">🎲 Ir para o sorteio</button>` : ""}
+        <button class="mini" data-acao-falta="depois" data-id="${esc(ev.id)}">Lembrar amanhã</button>
+      </section>`;
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-acao-falta]"); if (!b) return;
+    esconderFaltaSortear(b.dataset.id);
+    const c = b.closest("[data-falta-sortear]"); if (c) c.remove();
+  });
+
   function textoDoDia(ev) {
     const [ref, txt] = versiculoDoDia();
     return `✨ *${ev.nome}*\n▸ ${textoContagem(ev.dataRevelacao)} para a revelação!\n\n✝ "${txt}" (${ref})\n\n❤ Já orou hoje pela pessoa que você tirou?\nJá comprou o presente? Mandou uma mensagem secreta?\n${linkEvento(ev.id)}`;
@@ -936,6 +986,7 @@
         try { await navigator.clipboard.writeText(b.dataset.texto); aviso("Link copiado!"); }
         catch { await janela(`<p>Copie o link:</p><input class="copiavel" readonly value="${esc(b.dataset.texto)}"><div class="linha"><button class="btn" data-resp="sim">Ok</button></div>`); }
       }
+      if (a === "irSortear") { const alvo = $("#prontoSortear"); if (alvo) alvo.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
       if (a === "sortear") {
         const comResp = ev.participantes.filter((p) => p.responsavel);
         const pares = paresParecidos(ev.participantes);
@@ -1089,6 +1140,10 @@
       <section class="cartao"><h3>Pessoas (logins)</h3>
         <p class="pequeno">Quantas pessoas já entraram, e quando, fica no console do Firebase, em Authentication › Usuários.</p>
         <a class="btn secundario" href="https://console.firebase.google.com/project/divino-presente/authentication/users" target="_blank" rel="noopener" data-logins>Ver logins no console do Firebase</a></section>
+      <section class="cartao"><h3>Cliques nas ofertas</h3>
+        <p class="pequeno">Os cliques nos links de presente são contados pelas próprias lojas, no painel de afiliado de cada uma (relatório de cliques).</p>
+        <a class="btn secundario" href="https://associados.amazon.com.br/home/reports" target="_blank" rel="noopener" data-cliques="amazon">Cliques na Amazon (Associados)</a>
+        <a class="btn secundario" href="https://afiliados.mercadolivre.com.br/" target="_blank" rel="noopener" data-cliques="ml">Cliques no Mercado Livre (Afiliados)</a></section>
       <div id="painel"><div class="carregando"><div class="giro"></div></div></div>
       ${rodape()}`;
     ligarRodape();

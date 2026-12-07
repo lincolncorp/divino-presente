@@ -24,6 +24,8 @@ test("administrador abre o painel pelo rodapé e vê só números", async ({ pag
   await expect(page.getByRole("heading", { name: /Painel/ })).toBeVisible();
   const painel = page.locator("#painel");
   // logins: não se consulta o banco, só um link para o console do Firebase (Authentication > Usuários)
+  await expect(page.locator("[data-cliques=amazon]")).toHaveAttribute("href", /associados\.amazon\.com\.br/);
+  await expect(page.locator("[data-cliques=ml]")).toHaveAttribute("href", /afiliados\.mercadolivre\.com\.br/);
   await expect(page.locator("[data-logins]")).toHaveAttribute("href", /console\.firebase\.google\.com\/project\/divino-presente\/authentication\/users/);
   await expect(painel.locator(".painel-num", { hasText: "grupos criados" }).first()).toContainText("1");
   await expect(painel.locator(".painel-num", { hasText: "aguardando sorteio" })).toContainText("1");
