@@ -8,7 +8,7 @@ import {
   connectAuthEmulator, signInWithCredential,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  initializeFirestore, doc, getDoc, getDocFromServer, getDocs, setDoc, collection, writeBatch,
+  initializeFirestore, doc, getDoc, getDocFromServer, getDocs, getDocsFromCache, setDoc, collection, writeBatch,
   serverTimestamp, query, orderBy, where, arrayUnion, arrayRemove, deleteDoc, updateDoc,
   connectFirestoreEmulator, onSnapshot, getCountFromServer, Timestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -78,6 +78,62 @@ export function criarApi(config) {
   };
   const evRef = (id) => doc(db, "eventos", id);
   const sub = (id, nome, chave) => doc(db, "eventos", id, nome, chave);
+
+  // ---------- escuta do grupo aberto (economia de leituras) ----------
+  // O plano grátis tem 50 mil leituras por dia. Antes, cada tela do grupo relia a lista inteira de
+  // participantes duas vezes (getDocs + escuta nova). Agora há UMA escuta por grupo aberto, que fica
+  // ligada enquanto a pessoa está nele; a lista sai do cache local que ela mantém em dia.
+  // Uma escuta ligada só cobra os documentos que mudam.
+  const escutas = new Map(); // eventId -> { membro, subs, prontos, aoMudar, esperas }
+  function pararEscutas(exceto) {
+    for (const [id, e] of escutas) {
+      if (id === exceto) continue;
+      e.subs.forEach((f) => f());
+      e.esperas.forEach((w) => w.nao());
+      escutas.delete(id);
+    }
+  }
+  function garantirEscuta(eventId, membro) {
+    pararEscutas(eventId);
+    let e = escutas.get(eventId);
+    if (e && (e.membro || !membro)) return e;      // a de membro já cobre a de visitante
+    if (e) { e.subs.forEach((f) => f()); e.esperas.forEach((w) => w.nao()); }
+    e = { membro, subs: [], prontos: false, aoMudar: null, esperas: [] };
+    escutas.set(eventId, e);
+    const avisar = (s) => { if (!s.metadata.hasPendingWrites && e.aoMudar) e.aoMudar(); };
+    let primeiraEv = true;
+    e.subs.push(onSnapshot(evRef(eventId), (s) => { if (primeiraEv) { primeiraEv = false; return; } avisar(s); }, () => {}));
+    if (membro) {
+      let primeira = true;
+      e.subs.push(onSnapshot(collection(db, "eventos", eventId, "participantes"), (s) => {
+        if (!s.metadata.fromCache && !e.prontos) {
+          e.prontos = true;
+          e.esperas.splice(0).forEach((w) => w.sim());
+        }
+        if (primeira) { primeira = false; return; }
+        avisar(s);
+      }, () => {
+        // sem permissão (saiu do grupo, acesso reiniciado): desliga; a próxima leitura vai ao servidor
+        e.prontos = false; e.esperas.splice(0).forEach((w) => w.nao());
+        if (escutas.get(eventId) === e) { e.subs.forEach((f) => f()); escutas.delete(eventId); }
+      }));
+    }
+    return e;
+  }
+  // Lista de participantes: do cache da escuta quando ela já sincronizou com o servidor; senão, do servidor.
+  async function listarParticipantes(eventId) {
+    const q = query(collection(db, "eventos", eventId, "participantes"), orderBy("entrouEm"));
+    const e = garantirEscuta(eventId, true);
+    if (!e.prontos) {
+      await new Promise((sim, nao) => {
+        const w = { sim, nao };
+        e.esperas.push(w);
+        setTimeout(() => nao(new Error("tempo")), 8000);
+      }).catch(() => {});
+    }
+    if (e.prontos) { try { return await getDocsFromCache(q); } catch { /* cai para o servidor */ } }
+    return getDocs(q);
+  }
 
   async function carregar(id) {
     const s = await getDoc(evRef(id));
@@ -253,17 +309,14 @@ export function criarApi(config) {
     }),
 
     // Avisa quando algo muda no grupo (sorteio feito, alguém entrou ou saiu), sem precisar recarregar.
-    // Só lê o que mudou; a primeira leitura de cada escuta é ignorada.
+    // Reaproveita a escuta do grupo (não religa a cada tela); mudanças feitas por mim não avisam.
     observarEvento(eventId, aoMudar, souMembro) {
-      const parar = [];
-      const escutar = (ref) => {
-        let primeira = true;
-        parar.push(onSnapshot(ref, () => { if (primeira) { primeira = false; return; } aoMudar(); }, () => {}));
-      };
-      escutar(evRef(eventId));
-      if (souMembro) escutar(collection(db, "eventos", eventId, "participantes"));
-      return () => parar.forEach((f) => f());
+      const e = garantirEscuta(eventId, !!souMembro);
+      e.aoMudar = aoMudar;
+      return () => { if (e.aoMudar === aoMudar) e.aoMudar = null; };
     },
+    // Ao sair das telas do grupo, desliga as escutas.
+    pararEscutas: () => pararEscutas(null),
 
     verEvento: proteger(async ({ eventId }) => {
       const e = await carregar(eventId);
@@ -278,7 +331,7 @@ export function criarApi(config) {
         return { ...base, souParticipante: false, acessoRemovido: false, vagas };
       }
 
-      const listar = () => getDocs(query(collection(db, "eventos", eventId, "participantes"), orderBy("entrouEm")));
+      const listar = () => listarParticipantes(eventId);
       let lista = await listar();
       let assumidas = [];
       if (e.status === "aberto") assumidas = await assumirCriancas(eventId, lista.docs).catch((er) => { console.warn("[DivinoPresente] assumir", er && er.code); return []; });
