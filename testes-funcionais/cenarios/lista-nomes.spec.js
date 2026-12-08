@@ -316,3 +316,19 @@ test("tour de primeiro acesso: aparece uma vez e dá para rever pelo rodapé", a
   await page.locator("[data-rever-tour]").click();
   await expect(page.locator(".tour-balao")).toContainText("1 de");
 });
+
+test("remover alguém da lista não volta a tela para o topo", async ({ page }) => {
+  await abrirDemo(page);
+  const nomes = Array.from({ length: 25 }, (_, i) => `Pessoa ${String(i + 1).padStart(2, "0")}`);
+  await criarComNomes(page, nomes);
+  const alvo = page.locator('[data-acao=removerPessoa][data-nome="Pessoa 20"]');
+  await alvo.scrollIntoViewIfNeeded();
+  const antes = await page.evaluate(() => window.scrollY);
+  expect(antes).toBeGreaterThan(300);
+  await alvo.click();
+  await page.locator("[data-resp=sim]").click();
+  await expect(page.locator('[data-acao=removerPessoa][data-nome="Pessoa 20"]')).toHaveCount(0);
+  await page.waitForTimeout(300);
+  const depois = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(depois - antes)).toBeLessThan(150);
+});
