@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612071700";
+  const VERSAO = "202612080830";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -312,17 +312,44 @@
     return `<section class="cartao" id="lembretes"><h3>🔔 Lembretes</h3>${corpo}</section>`;
   }
 
-  // escuta de mudanças do grupo aberto (troca de tela cancela)
-  let pararEscuta = null;
+  // Escuta de mudanças do grupo aberto. Para economizar leituras do banco (plano grátis):
+  // - a escuta continua ligada enquanto a pessoa está no mesmo grupo (só sair dele desliga);
+  // - a tela se atualiza sozinha no máximo a cada 15 s;
+  // - com o app em segundo plano não atualiza; atualiza uma vez ao voltar, se algo mudou.
+  const INTERVALO_AUTO = 15000;
+  const escuta = { id: null, ev: null, status: "", parar: null, tempo: null, pendente: false, ultima: 0 };
+  function pararGrupo() {
+    if (escuta.parar) escuta.parar();
+    clearTimeout(escuta.tempo);
+    Object.assign(escuta, { id: null, ev: null, parar: null, tempo: null, pendente: false });
+    if (api && api.pararEscutas) api.pararEscutas();
+  }
+  function mudouNoGrupo() {
+    clearTimeout(escuta.tempo);
+    if (document.hidden) { escuta.pendente = true; return; }
+    const espera = Math.max(1500, escuta.ultima + INTERVALO_AUTO - Date.now());
+    escuta.tempo = setTimeout(() => {
+      if (!escuta.ev) return;
+      escuta.ultima = Date.now();
+      atualizarSozinho(escuta.ev, escuta.status);
+    }, espera);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && escuta.pendente) { escuta.pendente = false; mudouNoGrupo(); }
+  });
   function escutarGrupo(ev) {
-    if (pararEscuta) { pararEscuta(); pararEscuta = null; }
     if (!api.observarEvento) return;
-    let tempo = null;
-    const statusAntes = ev.status;
-    pararEscuta = api.observarEvento(ev.id, () => {
-      clearTimeout(tempo);
-      tempo = setTimeout(() => atualizarSozinho(ev, statusAntes), 1500);
-    }, !!ev.souParticipante);
+    if (escuta.id !== ev.id) { pararGrupo(); escuta.ultima = 0; }
+    else if (escuta.parar) escuta.parar();
+    Object.assign(escuta, { id: ev.id, ev, status: ev.status });
+    escuta.parar = api.observarEvento(ev.id, mudouNoGrupo, !!ev.souParticipante);
+  }
+  // Depois de uma ação dentro do grupo (remover, definir responsável, adicionar nomes),
+  // redesenha a tela sem voltar ao topo: a pessoa continua no ponto da lista onde estava.
+  async function renderNoLugar() {
+    const y = window.scrollY;
+    await render({ manterRolagem: true });
+    window.scrollTo(0, y);
   }
   async function atualizarSozinho(ev, statusAntes) {
     if (Date.now() - (estado.ultimoRender || 0) < 3000) return;           // fui eu mesmo que mudei
@@ -344,14 +371,15 @@
       document.querySelectorAll(".fundo, .tour").forEach((f) => f.remove());
       estado.rota = location.hash;
     }
-    if (pararEscuta) { pararEscuta(); pararEscuta = null; }
+    const r = rota();
+    // fora do grupo que está sendo escutado, desliga a escuta (no mesmo grupo ela continua)
+    if (escuta.id && !(r.tela === "evento" && r.id === escuta.id)) pararGrupo();
     estado.ultimoRender = Date.now();
     if (!op.manterRolagem) window.scrollTo(0, 0);
     barraDemo();
     app().onclick = null; app().onchange = null;
-    const r = rota();
     aplicarTema(temaPara());
-    if (!usuario) return telaLogin(r);
+    if (!usuario) { pararGrupo(); return telaLogin(r); }
     carregando();
     if (r.tela === "criar") return telaCriar();
     if (r.tela === "evento") return telaEvento(r.id);
@@ -1029,18 +1057,18 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
         const responsavelId = r === "__nenhum" ? "" : r;
         if (await tentar(() => api.definirResponsavel({ eventId: ev.id, vagaId: vaga.id, responsavelId }), b)) {
           aviso(responsavelId ? `${vaga.nome} vai ficar com ${(cands.find((c) => c.id === r) || {}).nome}.` : `${vaga.nome} vai entrar pelo próprio celular.`);
-          render();
+          renderNoLugar();
         }
         return;
       }
       if (a === "removerPessoa") {
         if (!(await confirmar(`Remover <b>${esc(b.dataset.nome)}</b> da lista?<br><br>Use também para desfazer quando alguém tocou no nome errado.`, "Remover"))) return;
-        if (await tentar(() => api.removerParticipante({ eventId: ev.id, id: b.dataset.id }), b)) { aviso("Removido da lista."); render(); }
+        if (await tentar(() => api.removerParticipante({ eventId: ev.id, id: b.dataset.id }), b)) { aviso("Removido da lista."); renderNoLugar(); }
       }
       if (a === "persona") { estado.como[ev.id] = b.dataset.id; estado.abaCorreio = "amigo"; return render(); }
       if (a === "remDep") {
         if (!(await confirmar(`Remover <b>${esc(b.dataset.nome)}</b> do amigo secreto?`, "Remover"))) return;
-        if (await tentar(() => api.removerDependente({ eventId: ev.id, depId: b.dataset.id }), b)) { delete estado.como[ev.id]; aviso("Removido."); render(); }
+        if (await tentar(() => api.removerDependente({ eventId: ev.id, depId: b.dataset.id }), b)) { delete estado.como[ev.id]; aviso("Removido."); renderNoLugar(); }
       }
       if (a === "revelar") tentar(() => mostrarAmigo(ev), b);
       if (a === "ligarLembretes") {
@@ -1074,7 +1102,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
           else { api.trocarPessoa("u6"); location.hash = destino; }
           return;
         }
-        render();
+        renderNoLugar();
       }
       if (a === "vistoAviso") { await tentar(() => api.avisoVisto({ eventId: ev.id })); b.closest(".cartao").remove(); }
       if (a === "atualizarCorreio") { $("#msgs").innerHTML = `<div class="giro pequeno"></div>`; carregarCorreio(ev.id, ev.atual.id); }
@@ -1110,7 +1138,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       });
       if (!(await confirmarRepetidos(achados))) return;
       const r = await tentar(() => api.adicionarNomes({ eventId: ev.id, nomes }), fn.querySelector("button"));
-      if (r) { aviso(`${r.total} nome(s) adicionados. Mande o link no grupo!`); avisarSemResponsavel(r.semResponsavel); render(); }
+      if (r) { aviso(`${r.total} nome(s) adicionados. Mande o link no grupo!`); avisarSemResponsavel(r.semResponsavel); renderNoLugar(); }
     };
     const fd = $("#fDep");
     if (fd) fd.onsubmit = async (e) => {
