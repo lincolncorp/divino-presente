@@ -129,7 +129,8 @@
 
   function buscaAmazon(item, palavrasDoDesejo, faixa, teto) {
     const termos = [];
-    const add = (t) => { const k = sem(t); if (k && !termos.some((x) => sem(x) === k)) termos.push(t); };
+    // não repete palavra que já está na busca ("air fryer" + "air fryer" vira só "air fryer")
+    const add = (t) => { const k = sem(t); if (k && !sem(termos.join(" ")).split(/\s+/).includes(k) && !termos.some((x) => sem(x) === k)) termos.push(t); };
     palavrasDoDesejo.forEach(add);
     item.busca.split(/\s+/).forEach(add);
     if (IDADE[faixa]) add(IDADE[faixa]);
