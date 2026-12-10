@@ -1,0 +1,23 @@
+# Tipos de presente mais pedidos (por faixa de idade) e valores dos grupos. Só leitura e só totais anônimos.
+# Roda toda segunda de manhã (a partir do ramo main), ou ao enviar algo para o ramo "estatisticas" / Run workflow.
+name: Estatisticas de presentes
+on:
+  schedule:
+    - cron: "0 12 * * 1"
+  push:
+    branches: [estatisticas]
+  workflow_dispatch:
+concurrency: estatisticas
+jobs:
+  contar:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: estatisticas } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - name: Contar
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node presentes.mjs
