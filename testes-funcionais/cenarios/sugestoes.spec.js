@@ -126,7 +126,7 @@ test("a busca do desejo não leva nome, grupo, tamanhos nem o pedido de oração
   }
 });
 
-test("Shopee: busca do desejo e das ideias; primeiro para grupos de até R$ 50, por último acima", async ({ page }) => {
+test("ordem das lojas: Shopee, Mercado Livre e por último Amazon", async ({ page }) => {
   await abrirDemo(page);
   const r = await page.evaluate(() => {
     const S = window.Sugestoes;
@@ -134,17 +134,13 @@ test("Shopee: busca do desejo e das ideias; primeiro para grupos de até R$ 50, 
       ativa: S.temShopee,
       barato: S.buscarDesejo("Caneca personalizada", { valor: "até R$ 30" }).map((l) => l.nome),
       caro: S.buscarDesejo("Caneca personalizada", { valor: "R$ 100" }).map((l) => l.nome),
-      semValor: S.buscarDesejo("Caneca personalizada", {}).map((l) => l.nome),
-      url: S.buscarDesejo("Caneca personalizada", { valor: "R$ 30" })[0].url,
-      ideia: S.sugerir({ desejos: "caneca", faixa: "adulto", valor: "R$ 40" }, 1)[0].lojas.map((l) => l.nome),
+      url: S.buscarDesejo("Caneca personalizada", {})[0].url,
+      ideia: S.sugerir({ desejos: "caneca", faixa: "adulto", valor: "R$ 100" }, 1)[0].lojas.map((l) => l.nome),
     };
   });
   expect(r.ativa).toBe(true); // em localhost e homologação, mesmo sem o código de afiliado
-  expect(r.barato).toEqual(["Shopee", "Amazon", "Mercado Livre"]);
-  expect(r.caro).toEqual(["Amazon", "Mercado Livre", "Shopee"]);
-  expect(r.semValor).toEqual(["Amazon", "Mercado Livre", "Shopee"]);
+  for (const o of [r.barato, r.caro, r.ideia]) expect(o).toEqual(["Shopee", "Mercado Livre", "Amazon"]);
   expect(r.url).toBe("https://shopee.com.br/search?keyword=Caneca%20personalizada");
-  expect(r.ideia[0]).toBe("Shopee");
 });
 
 test("Shopee aparece na tela com o aviso de prazo de entrega", async ({ page }) => {
@@ -152,4 +148,11 @@ test("Shopee aparece na tela com o aviso de prazo de entrega", async ({ page }) 
   await revelarAVo(page);
   await expect(page.locator(".procurar a[data-loja=Shopee]").first()).toHaveAttribute("href", /^https:\/\/shopee\.com\.br\/search\?keyword=/);
   await expect(page.locator(".procurar .aviso-parceiro")).toContainText("Na Shopee, confira o prazo de entrega");
+});
+
+test("na tela, os botões seguem a ordem Shopee, Mercado Livre, Amazon", async ({ page }) => {
+  await abrirDemo(page);
+  await revelarAVo(page);
+  const nomes = await page.locator(".procurar li").first().locator("a").allInnerTexts();
+  expect(nomes).toEqual(["Shopee", "Mercado Livre", "Amazon"]);
 });
