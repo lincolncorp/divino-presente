@@ -19,8 +19,8 @@ test("mostra ideias de presente a partir do que a pessoa pediu", async ({ page }
   await revelarAVo(page); // Vó Maria pediu "Manta para o sofá, cor clara"
   const bloco = page.locator(".sugestoes");
   await expect(bloco).toBeVisible();
-  await expect(bloco.locator("li").first()).toContainText(/Manta/);
-  await expect(bloco.locator("li").first()).toContainText(/combina com o pedido/);
+  await expect(bloco.locator(".ideias:not(.pedidos) li").first()).toContainText(/Manta/);
+  await expect(bloco.locator(".ideias:not(.pedidos) li").first()).toContainText(/combina com o pedido/);
   await expect(bloco).toContainText(/Links de parceiros/);
 });
 
@@ -83,7 +83,7 @@ test("pessoa sem lista de desejos recebe ideias pela faixa de idade", async ({ p
 test("cada ideia tem Amazon (com a etiqueta) e Mercado Livre, e o aviso de associado", async ({ page }) => {
   await abrirDemo(page);
   await revelarAVo(page);
-  const primeira = page.locator(".sugestoes .ideias li").first();
+  const primeira = page.locator(".sugestoes .ideias:not(.pedidos) li").first();
   await expect(primeira.getByRole("link", { name: "Amazon" })).toHaveAttribute("href", /amazon\.com\.br\/s\?k=.+&tag=divinopresent-20/);
   await expect(primeira.getByRole("link", { name: "Mercado Livre" })).toBeVisible();
   await expect(page.locator(".aviso-parceiro")).toContainText("Associado da Amazon");
@@ -96,4 +96,14 @@ test("no modo demonstração não carrega medição nem mostra aviso de cookies"
   await expect(page.locator(".aviso-cookies")).toHaveCount(0);
   expect(pedidos).toEqual([]);
   expect(await page.evaluate(() => window.Medicao && window.Medicao.ativo)).toBe(false);
+});
+
+test("cada desejo vira uma busca na Amazon, sem nomes do grupo", async ({ page }) => {
+  await abrirDemo(page);
+  await revelarAVo(page); // Vó Maria pediu "Manta para o sofá, cor clara"
+  const pedidos = page.locator(".sugestoes .pedidos a");
+  expect(await pedidos.count()).toBeGreaterThan(0);
+  const href = decodeURIComponent(await pedidos.first().getAttribute("href"));
+  expect(href).toMatch(/^https:\/\/www\.amazon\.com\.br\/s\?k=Manta para o sofá/);
+  expect(href).toMatch(/[?&]tag=divinopresent-20$/);
 });

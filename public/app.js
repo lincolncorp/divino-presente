@@ -986,8 +986,15 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
   function blocoSugestoes(a, ev) {
     if (!window.Sugestoes) return "";
     const lista = window.Sugestoes.sugerir({ desejos: a.desejos, faixa: a.faixa, evitar: a.evitar, valor: ev.valor });
-    if (!lista.length) return "";
-    return `<div class="sugestoes"><p class="ideias-titulo">Ideias que combinam</p>
+    const nomes = (ev.participantes || []).map((p) => p.nome || "");
+    const buscas = window.Sugestoes.buscasDoDesejo ? window.Sugestoes.buscasDoDesejo({ desejos: a.desejos, faixa: a.faixa, valor: ev.valor, nomes }) : [];
+    if (!lista.length && !buscas.length) return "";
+    const blocoBuscas = buscas.length ? `<p class="ideias-titulo">Procurar o que pediu</p>
+      <ul class="ideias pedidos">${buscas.map((b) => `
+        <li><span><b>${esc(b.texto)}</b><small>do jeito que está na lista</small></span>
+          <span class="lojas"><a class="btn pequeno-btn" data-loja="Amazon-desejo" target="_blank" rel="noopener noreferrer sponsored" referrerpolicy="no-referrer" href="${esc(b.url)}">Ver na Amazon</a></span></li>`).join("")}
+      </ul>` : "";
+    return `<div class="sugestoes">${blocoBuscas}${lista.length ? `<p class="ideias-titulo">Outras ideias que combinam</p>` : ""}
       <ul class="ideias">${lista.map((s) => `
         <li><span><b>${esc(s.titulo)}</b><small>${s.combinaComDesejo ? "✓ combina com o pedido · " : ""}~R$ ${s.preco}</small></span>
           <span class="lojas">${s.lojas.map((l) => `<a class="btn secundario pequeno-btn" data-loja="${esc(l.nome)}" target="_blank" rel="noopener noreferrer sponsored" referrerpolicy="no-referrer" href="${esc(l.url)}">${esc(l.nome)}</a>`).join("")}</span></li>`).join("")}

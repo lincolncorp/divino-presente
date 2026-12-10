@@ -95,5 +95,30 @@
     });
   }
 
-  window.Sugestoes = { sugerir, CATALOGO, temAmazon: !!AMAZON_TAG };
+  /**
+   * "Procurar o que a pessoa pediu": cada item da lista de desejos vira uma busca na Amazon
+   * com a nossa etiqueta. O link leva só o texto do desejo (sem nome, grupo ou pedido de oração);
+   * nomes de participantes que aparecerem no texto são retirados antes.
+   */
+  function buscasDoDesejo({ desejos = "", faixa = "", valor = "", nomes = [] }, quantidade = 3) {
+    if (!AMAZON_TAG) return [];
+    const proibidos = new Set(nomes.flatMap((n) => sem(n).split(/\s+/)).filter((w) => w.length > 1));
+    const teto = valorMaximo(valor);
+    const vistos = new Set();
+    return String(desejos)
+      .split(/\n|;|,|\bou\b|•|\s-\s/i)
+      .map((t) => t.replace(/^[\s\d.)*•-]+/, "").replace(/\s+/g, " ").trim())
+      .map((t) => t.split(" ").filter((w) => !proibidos.has(sem(w).replace(/[^a-z0-9]/g, ""))).join(" "))
+      .filter((t) => t.length >= 3 && /[a-z]/i.test(sem(t)))
+      .filter((t) => { const k = sem(t); if (vistos.has(k)) return false; vistos.add(k); return true; })
+      .slice(0, quantidade)
+      .map((t) => {
+        const termo = t.slice(0, 60) + (IDADE[faixa] ? " " + IDADE[faixa] : "");
+        let url = "https://www.amazon.com.br/s?k=" + encodeURIComponent(termo);
+        if (teto) url += "&rh=" + encodeURIComponent("p_36:" + Math.round(teto * 30) + "-" + Math.round(teto * 115));
+        return { texto: t.slice(0, 60), url: url + "&tag=" + encodeURIComponent(AMAZON_TAG) };
+      });
+  }
+
+  window.Sugestoes = { sugerir, buscasDoDesejo, CATALOGO, temAmazon: !!AMAZON_TAG };
 })();
