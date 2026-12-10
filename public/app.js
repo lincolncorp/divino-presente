@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612100300";
+  const VERSAO = "202612101230";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -842,8 +842,6 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       </div>
       <label>🙏 Pedido de oração <small>(opcional — quem te tirar vai orar por você)</small>
         <textarea name="oracao" rows="2" maxlength="400" placeholder="ex.: pela saúde da família">${esc(ev.atual.oracao)}</textarea></label>
-      <label class="contribuir"><input type="checkbox" name="contribuir" value="sim" ${ev.atual.contribuir ? "checked" : ""}>
-        <span>Ajude a melhorar as ideias de presente: permitir que o Divino Presente use, de forma anônima e somada, os itens da minha lista e minha faixa de idade para escolher as ideias de presente que indicamos no app e nos nossos canais (o app não vende: leva às lojas parceiras). <a href="/privacidade#estatisticas" target="_blank" rel="noopener">Saiba mais</a></span></label>
       <button class="btn" type="submit">Salvar</button>
     </form>`;
 
@@ -973,7 +971,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
 
         <div class="bloco desejos"><h4>🎁 Gostaria de ganhar</h4>
           <p>${a.desejos ? nl(a.desejos) : `<span class="suave">Ainda não escreveu. Pergunte pelo correio secreto!</span>`}</p>
-          ${blocoProcurar(a)}</div>
+          ${blocoProcurar(a, ev)}</div>
 
         <div class="bloco dicas">
           <h4>💡 Dicas para o presente</h4>
@@ -990,16 +988,17 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
 
   // "Procurar este desejo": cada item da lista vira uma busca na loja, aberta só quando a pessoa toca.
   // O link leva só o texto daquele item; nunca o nome, o grupo, os tamanhos ou o pedido de oração.
-  function blocoProcurar(a) {
+  const avisoShopee = () => (window.Sugestoes.temShopee ? " Na Shopee, confira o prazo de entrega antes de comprar." : "");
+  function blocoProcurar(a, ev) {
     if (!window.Sugestoes || !window.Sugestoes.itensDoDesejo) return "";
     const itens = window.Sugestoes.itensDoDesejo(a.desejos);
     if (!itens.length) return "";
     return `<div class="procurar"><p class="ideias-titulo">Procurar o que foi pedido</p>
       <ul class="ideias">${itens.map((t) => `
         <li><span><b>${esc(t)}</b></span>
-          <span class="lojas">${window.Sugestoes.buscarDesejo(t, { faixa: a.faixa }).map((l) => linkLoja(l, "desejo")).join("")}</span></li>`).join("")}
+          <span class="lojas">${window.Sugestoes.buscarDesejo(t, { faixa: a.faixa, valor: ev && ev.valor }).map((l) => linkLoja(l, "desejo")).join("")}</span></li>`).join("")}
       </ul>
-      <p class="pequeno aviso-parceiro">Ao tocar, só o texto daquele item vai como busca para a loja, sem nome nem grupo. Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você.</p>
+      <p class="pequeno aviso-parceiro">Ao tocar, só o texto daquele item vai como busca para a loja, sem nome nem grupo. Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você.${avisoShopee()}</p>
     </div>`;
   }
 
@@ -1013,7 +1012,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
         <li><span><b>${esc(s.titulo)}</b><small>${s.combinaComDesejo ? "✓ combina com o pedido · " : ""}~R$ ${s.preco}</small></span>
           <span class="lojas">${s.lojas.map((l) => linkLoja(l, "ideia")).join("")}</span></li>`).join("")}
       </ul>
-      <p class="pequeno aviso-parceiro">Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você. Nenhum dado seu vai no link.${window.Sugestoes.temAmazon ? " Como Associado da Amazon, o Divino Presente ganha com compras qualificadas." : ""}</p>
+      <p class="pequeno aviso-parceiro">Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você. Nenhum dado seu vai no link.${window.Sugestoes.temAmazon ? " Como Associado da Amazon, o Divino Presente ganha com compras qualificadas." : ""}${avisoShopee()}</p>
     </div>`;
   }
 
@@ -1139,7 +1138,9 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
     if (fp) fp.onsubmit = async (e) => {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(fp));
-      d.contribuir = d.contribuir === "sim"; // caixinha desmarcada não aparece no formulário
+      // Estatísticas anônimas: sem nada no formulário. Quem pedir por e-mail para não usar a lista
+      // fica com contribuir: false (marcado pelo dono no banco) e o app mantém o que estiver lá.
+      d.contribuir = ev.atual.contribuir !== false;
       const r = await tentar(() => api.salvarPerfil({ eventId: ev.id, ...d, como: ev.atual.id }), fp.querySelector("button"));
       if (r) {
         Object.assign(ev.atual, d); aviso(ev.atual.dependente ? `Pronto! Informações de ${ev.atual.nome} salvas.` : "Pronto! Suas informações foram salvas.");
@@ -1193,7 +1194,8 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       <section class="cartao"><h3>Cliques nas ofertas</h3>
         <p class="pequeno">Os cliques nos links de presente são contados pelas próprias lojas, no painel de afiliado de cada uma (relatório de cliques).</p>
         <a class="btn secundario" href="https://associados.amazon.com.br/home/reports" target="_blank" rel="noopener" data-cliques="amazon">Cliques na Amazon (Associados)</a>
-        <a class="btn secundario" href="https://afiliados.mercadolivre.com.br/" target="_blank" rel="noopener" data-cliques="ml">Cliques no Mercado Livre (Afiliados)</a></section>
+        <a class="btn secundario" href="https://afiliados.mercadolivre.com.br/" target="_blank" rel="noopener" data-cliques="ml">Cliques no Mercado Livre (Afiliados)</a>
+        <a class="btn secundario" href="https://affiliate.shopee.com.br/" target="_blank" rel="noopener" data-cliques="shopee">Cliques na Shopee (Afiliados)</a></section>
       <div id="painel"><div class="carregando"><div class="giro"></div></div></div>
       ${rodape()}`;
     ligarRodape();
@@ -1231,10 +1233,10 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
   // O que as pessoas pedem: só de quem deu permissão, somado pelo robô; só aparece o que 5 ou mais pediram.
   function blocoDesejos(r) {
     const n = (v) => Number(v || 0).toLocaleString("pt-BR");
-    const lista = (pares) => (pares && pares.length ? `<ol class="painel-lista">${pares.map(([k, n]) => `<li>${esc(k)} <small>${n}</small></li>`).join("")}</ol>` : `<p class="pequeno suave">Ainda nada com 5 pessoas ou mais.</p>`);
+    const lista = (pares) => (pares && pares.length ? `<ol class="painel-lista">${pares.map((x) => (Array.isArray(x) ? { nome: x[0], n: x[1] } : x)).map((x) => `<li>${esc(x.nome)} <small>${x.n}</small></li>`).join("")}</ol>` : `<p class="pequeno suave">Ainda nada com 5 pessoas ou mais.</p>`);
     const cab = `<h3>O que as pessoas pedem</h3>
-      <p class="pequeno suave">Só de quem marcou a permissão no app, somado uma vez por dia. Um item ou recorte só aparece quando pelo menos ${(r && r.minimo) || 5} pessoas pediram; nenhum nome ou lista é mostrado.</p>`;
-    if (!r || !r.pessoas) return `<section class="cartao" id="desejos">${cab}<p>Ainda não há pessoas suficientes com a permissão marcada. Os números aparecem aqui quando houver.</p></section>`;
+      <p class="pequeno suave">Listas de todos os grupos (menos de quem pediu para não usar), somadas uma vez por dia. Um item ou recorte só aparece quando pelo menos ${(r && r.minimo) || 5} pessoas pediram; nenhum nome ou lista é mostrado.</p>`;
+    if (!r || !r.pessoas) return `<section class="cartao" id="desejos">${cab}<p>Ainda sem dados: os números aparecem aqui depois da próxima soma do robô.</p></section>`;
     return `<section class="cartao" id="desejos">${cab}
       <p><b>${n(r.pessoas)}</b> pessoas com permissão e lista · atualizado em ${new Date(r.atualizadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>
       <div class="duas-colunas"><div><h4>Itens mais pedidos</h4>${lista(r.geral.itens)}</div><div><h4>Ideias do catálogo</h4>${lista(r.geral.categorias)}</div></div>

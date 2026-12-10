@@ -124,6 +124,19 @@
   const ML_AFILIADO = "matt_word=eberlincoln&matt_tool=58627227";
   const buscaML = (termos) => "https://lista.mercadolivre.com.br/" + encodeURIComponent(sem(termos).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")) + "?" + ML_AFILIADO;
 
+  // Shopee Afiliados: colar aqui os parâmetros de rastreio do link gerado no portal (Link personalizado)
+  // quando a inscrição for aprovada. Enquanto estiver vazio, a Shopee só aparece em homologação, para testar.
+  const SHOPEE_AFILIADO = "";
+  const host = (typeof location !== "undefined" && location.hostname) || "";
+  const SHOPEE_ATIVA = !!SHOPEE_AFILIADO || /-hml\.|^localhost$|^127\.0\.0\.1$/.test(host);
+  const buscaShopee = (termos) => "https://shopee.com.br/search?keyword=" + encodeURIComponent(String(termos).trim()) + (SHOPEE_AFILIADO ? "&" + SHOPEE_AFILIADO : "");
+  // Ordem das lojas (pedido do dono): Shopee, Mercado Livre e, por último, Amazon.
+  const ORDEM_LOJAS = ["Shopee", "Mercado Livre", "Amazon"];
+  function comShopee(lojas, termos) {
+    const todas = SHOPEE_ATIVA ? [{ nome: "Shopee", url: buscaShopee(termos), afiliado: !!SHOPEE_AFILIADO }, ...lojas] : lojas;
+    return todas.sort((a, b) => ORDEM_LOJAS.indexOf(a.nome) - ORDEM_LOJAS.indexOf(b.nome));
+  }
+
   // Termo de idade para a busca da Amazon (adulto não precisa de filtro).
   const IDADE = { crianca: "infantil", adolescente: "juvenil" };
 
@@ -170,7 +183,8 @@
       const lojas = [];
       if (AMAZON_TAG) lojas.push({ nome: "Amazon", url: buscaAmazon(item, palavrasDoDesejo, faixa, teto), afiliado: true });
       lojas.push({ nome: "Mercado Livre", url: ml, afiliado: true });
-      return { id: item.id, titulo: item.titulo, preco: item.preco, combinaComDesejo: acertos > 0, url: lojas[0].url, lojas };
+      const todas = comShopee(lojas, item.busca);
+      return { id: item.id, titulo: item.titulo, preco: item.preco, combinaComDesejo: acertos > 0, url: todas[0].url, lojas: todas };
     });
   }
 
@@ -203,12 +217,12 @@
    * Links de busca de UM item da lista de desejos, abertos só quando a pessoa toca.
    * Leva só o texto daquele item (e \"infantil\", quando é criança): nunca nome nem grupo.
    */
-  function buscarDesejo(item, { faixa = "" } = {}) {
+  function buscarDesejo(item, { faixa = "", valor = "" } = {}) {
     const termos = [item, faixa === "crianca" ? IDADE.crianca : ""].join(" ").trim();
     const lojas = [];
     if (AMAZON_TAG) lojas.push({ nome: "Amazon", url: "https://www.amazon.com.br/s?k=" + encodeURIComponent(termos) + "&tag=" + encodeURIComponent(AMAZON_TAG) });
     lojas.push({ nome: "Mercado Livre", url: buscaML(termos) });
-    return lojas;
+    return comShopee(lojas, termos);
   }
 
   // Valor do grupo em reais: "até R$ 80" -> 80; "R$ 50 a R$ 100" -> 100 (o teto); "1.000" -> 1000. Sem número: null.
@@ -255,5 +269,5 @@
       .replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ");
   }
 
-  window.Sugestoes = { sugerir, itensDoDesejo, buscarDesejo, valorEmReais, resumoValores, faixaDoValor, categoriasDoTexto, termoDoItem, CATALOGO, temAmazon: !!AMAZON_TAG };
+  window.Sugestoes = { sugerir, itensDoDesejo, buscarDesejo, valorEmReais, resumoValores, faixaDoValor, categoriasDoTexto, termoDoItem, CATALOGO, temAmazon: !!AMAZON_TAG, temShopee: SHOPEE_ATIVA };
 })();

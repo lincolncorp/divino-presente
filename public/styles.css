@@ -500,5 +500,3 @@ main > .btn.grande, main > .btn:not(.secundario) { background: var(--acento); co
 .painel-lista small { color: var(--suave); margin-left: 4px; }
 #desejos details { margin-top: 8px; }
 #desejos details summary { cursor: pointer; font-weight: var(--fw-bold); color: var(--ameixa); }
-label.contribuir { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-14); font-weight: 400; margin: 12px 0; }
-label.contribuir input { margin-top: 3px; flex: none; width: 20px; height: 20px; }

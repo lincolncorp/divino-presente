@@ -256,7 +256,7 @@ export function criarApi(config) {
       ]);
       return { grupos, status: { aberto, sorteado, arquivado, cancelado }, criados7, sorteados7, em: Date.now() };
     }),
-    // Totais anônimos dos desejos (só de quem deu permissão), gravados pelo robô em estatisticas/desejos.
+    // Totais anônimos dos desejos (menos de quem pediu para não usar a lista), gravados pelo robô em estatisticas/desejos.
     estatisticasDesejos: proteger(async () => {
       if (!api.souAdmin()) throw new Error("Você não tem acesso a isso.");
       const d = await getDoc(doc(db, "estatisticas", "desejos"));
@@ -365,7 +365,7 @@ export function criarApi(config) {
           id, nome: nomes[id], dependente: id !== uid(),
           desejos: d.desejos || "", oracao: d.oracao || "", faixa: d.faixa || "", roupa: d.roupa || "",
           calcado: d.calcado || "", tamanhos: d.tamanhos || "", evitar: d.evitar || "",
-          contribuir: !!d.contribuir,
+          contribuir: d.contribuir !== false, // entra nas estatísticas, a não ser que tenha pedido para não usar
           comprou: cp.exists() && !!cp.data().comprou, acessoReiniciado: false,
         };
       };
@@ -486,7 +486,7 @@ export function criarApi(config) {
         roupa: ROUPAS.includes(d.roupa) ? d.roupa : "",
         calcado: /^(1[5-9]|[2-3]\d|4[0-6])$/.test(d.calcado || "") ? d.calcado : "",
         tamanhos: corta(d.tamanhos, 100), evitar: corta(d.evitar, 200),
-        contribuir: d.contribuir === true || d.contribuir === "sim",
+        contribuir: d.contribuir !== false && d.contribuir !== "nao",
       });
       return { ok: true };
     }),

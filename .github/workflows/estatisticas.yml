@@ -1,4 +1,4 @@
-# Estatísticas anônimas dos desejos (só de quem deu permissão no app), para o painel do dono.
+# Estatísticas anônimas dos desejos (menos de quem pediu para não usar a lista), para o painel do dono.
 # Precisa do mesmo segredo FIREBASE_SERVICE_ACCOUNT dos lembretes.
 name: Estatísticas de desejos
 on:

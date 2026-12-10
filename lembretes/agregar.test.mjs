@@ -10,8 +10,8 @@ t("menos de 5 pessoas: nada aparece", () => {
 t("5 pessoas pedindo perfume: aparece com 5", () => {
   const r = agregar(Array.from({ length: 5 }, () => P()));
   assert.equal(r.pessoas, 5);
-  assert.deepEqual(r.geral.itens.find(([k]) => k === "perfume"), ["perfume", 5]);
-  assert.deepEqual(r.geral.categorias.find(([c]) => /Body splash/.test(c)), ["Body splash Cuide-se Bem", 5]);
+  assert.deepEqual(r.geral.itens.find((x) => x.nome === "perfume"), { nome: "perfume", n: 5 });
+  assert.deepEqual(r.geral.categorias.find((x) => /Body splash/.test(x.nome)), { nome: "Body splash Cuide-se Bem", n: 5 });
 });
 t("item de uma pessoa só nunca aparece", () => {
   const ps = Array.from({ length: 6 }, () => P()); ps[0] = P({ desejos: "perfume, chocolate, bicicleta azul do João" });
@@ -20,7 +20,7 @@ t("item de uma pessoa só nunca aparece", () => {
 });
 t("conta uma vez por pessoa, mesmo repetido na lista", () => {
   const r = agregar(Array.from({ length: 5 }, () => P({ desejos: "chocolate, chocolate\nchocolate" })));
-  assert.deepEqual(r.geral.itens.find(([k]) => k === "chocolate"), ["chocolate", 5]);
+  assert.deepEqual(r.geral.itens.find((x) => x.nome === "chocolate"), { nome: "chocolate", n: 5 });
 });
 t("recorte por idade só com 5 ou mais", () => {
   const ps = [...Array.from({ length: 5 }, () => P()), ...Array.from({ length: 3 }, () => P({ faixa: "60mais" }))];
@@ -29,7 +29,7 @@ t("recorte por idade só com 5 ou mais", () => {
 });
 t("tamanhos e números saem do item", () => {
   const r = agregar(Array.from({ length: 5 }, () => P({ desejos: "tênis tamanho 40" })));
-  assert.deepEqual(r.geral.itens[0], ["tenis", 5]);
+  assert.deepEqual(r.geral.itens[0], { nome: "tenis", n: 5 });
 });
 t("faixa de valor", () => {
   const r = agregar(Array.from({ length: 5 }, () => P({ valor: "R$ 30" })));
@@ -38,5 +38,10 @@ t("faixa de valor", () => {
 t("lista vazia não conta", () => {
   const r = agregar([...Array.from({ length: 4 }, () => P()), P({ desejos: "" })]);
   assert.equal(r.pessoas, 0);
+});
+t("nada de lista dentro de lista (o Firestore recusa)", () => {
+  const r = agregar(Array.from({ length: 5 }, () => P()));
+  const temListaEmLista = (v) => Array.isArray(v) ? v.some((x) => Array.isArray(x) || temListaEmLista(x)) : v && typeof v === "object" ? Object.values(v).some(temListaEmLista) : false;
+  assert.equal(temListaEmLista(r), false);
 });
 console.log(`\n${n} testes de estatísticas ok`);
