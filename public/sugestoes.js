@@ -124,9 +124,9 @@
   const ML_AFILIADO = "matt_word=eberlincoln&matt_tool=58627227";
   const buscaML = (termos) => "https://lista.mercadolivre.com.br/" + encodeURIComponent(sem(termos).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")) + "?" + ML_AFILIADO;
 
-  // Shopee Afiliados: colar aqui os parâmetros de rastreio do link gerado no portal (Link personalizado)
-  // quando a inscrição for aprovada. Enquanto estiver vazio, a Shopee só aparece em homologação, para testar.
-  const SHOPEE_AFILIADO = "";
+  // Shopee Afiliados (an_18375321365): os parâmetros de rastreio que o "Link personalizado" do portal
+  // põe numa busca (s.shopee.com.br/1gKqNPa6vZ -> shopee.com.br/search?keyword=caneca&...). Sem o uls_trackid, que é de cada clique.
+  const SHOPEE_AFILIADO = "mmp_pid=an_18375321365&utm_campaign=id_2lmq3FQJYsf&utm_content=----&utm_medium=affiliates&utm_source=an_18375321365&utm_term=fz6tfdfd5p4w";
   const host = (typeof location !== "undefined" && location.hostname) || "";
   const SHOPEE_ATIVA = !!SHOPEE_AFILIADO || /-hml\.|^localhost$|^127\.0\.0\.1$/.test(host);
   const buscaShopee = (termos) => "https://shopee.com.br/search?keyword=" + encodeURIComponent(String(termos).trim()) + (SHOPEE_AFILIADO ? "&" + SHOPEE_AFILIADO : "");

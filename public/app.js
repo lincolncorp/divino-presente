@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612101230";
+  const VERSAO = "202612101400";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -1238,7 +1238,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       <p class="pequeno suave">Listas de todos os grupos (menos de quem pediu para não usar), somadas uma vez por dia. Um item ou recorte só aparece quando pelo menos ${(r && r.minimo) || 5} pessoas pediram; nenhum nome ou lista é mostrado.</p>`;
     if (!r || !r.pessoas) return `<section class="cartao" id="desejos">${cab}<p>Ainda sem dados: os números aparecem aqui depois da próxima soma do robô.</p></section>`;
     return `<section class="cartao" id="desejos">${cab}
-      <p><b>${n(r.pessoas)}</b> pessoas com permissão e lista · atualizado em ${new Date(r.atualizadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>
+      <p><b>${n(r.pessoas)}</b> pessoas com lista · atualizado em ${new Date(r.atualizadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>
       <div class="duas-colunas"><div><h4>Itens mais pedidos</h4>${lista(r.geral.itens)}</div><div><h4>Ideias do catálogo</h4>${lista(r.geral.categorias)}</div></div>
       ${(r.grupos || []).map((g) => `<details><summary>${esc(g.faixa ? nomeFaixa(g.faixa) : "Idade não informada")} <small>(${g.pessoas} pessoas)</small></summary>
         <div class="duas-colunas"><div><h4>Itens</h4>${lista(g.itens)}</div><div><h4>Ideias do catálogo</h4>${lista(g.categorias)}</div></div></details>`).join("")}
