@@ -44,3 +44,19 @@ test("depois do sorteio, o painel conta o grupo como sorteado", async ({ page })
   await expect(painel.locator(".painel-num", { hasText: "fizeram o sorteio" })).toContainText("100%");
   await expect(painel.locator(".painel-num", { hasText: "aguardando sorteio" })).toContainText("0");
 });
+
+test("painel mostra média, menor e maior valor dos grupos e a lista de produtos", async ({ page }) => {
+  await abrirComoAdmin(page);
+  await page.locator("[data-painel]").click();
+  const valores = page.locator("#valores");
+  await expect(valores).toBeVisible();
+  // o grupo de exemplo combinou "até R$ 80"
+  await expect(valores.locator(".painel-num", { hasText: "média" })).toContainText("R$ 80");
+  await expect(valores.locator(".painel-num", { hasText: "menor valor" })).toContainText("R$ 80");
+  await expect(valores.locator(".painel-num", { hasText: "maior valor" })).toContainText("R$ 80");
+  await expect(valores).toContainText("1 de 1 grupos informaram um valor");
+  const produtos = page.locator("#produtos");
+  await produtos.locator("summary").click();
+  expect(await produtos.locator("tbody tr").count()).toBeGreaterThan(80);
+  await expect(page.locator("#painel")).not.toContainText("Vó Maria");
+});

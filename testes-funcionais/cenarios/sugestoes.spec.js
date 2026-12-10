@@ -86,7 +86,7 @@ test("cada ideia tem Amazon (com a etiqueta) e Mercado Livre, e o aviso de assoc
   const primeira = page.locator(".sugestoes .ideias li").first();
   await expect(primeira.getByRole("link", { name: "Amazon" })).toHaveAttribute("href", /amazon\.com\.br\/s\?k=.+&tag=divinopresent-20/);
   await expect(primeira.getByRole("link", { name: "Mercado Livre" })).toBeVisible();
-  await expect(page.locator(".aviso-parceiro")).toContainText("Associado da Amazon");
+  await expect(page.locator(".sugestoes .aviso-parceiro")).toContainText("Associado da Amazon");
 });
 
 test("no modo demonstração não carrega medição nem mostra aviso de cookies", async ({ page }) => {
@@ -96,4 +96,32 @@ test("no modo demonstração não carrega medição nem mostra aviso de cookies"
   await expect(page.locator(".aviso-cookies")).toHaveCount(0);
   expect(pedidos).toEqual([]);
   expect(await page.evaluate(() => window.Medicao && window.Medicao.ativo)).toBe(false);
+});
+
+test("cada item da lista de desejos tem busca na Amazon e no Mercado Livre, com as etiquetas", async ({ page }) => {
+  await abrirDemo(page);
+  await revelarAVo(page); // Vó Maria pediu "Manta para o sofá, cor clara"
+  const bloco = page.locator(".procurar");
+  await expect(bloco).toBeVisible();
+  const item = bloco.locator("li").first();
+  await expect(item).toContainText("Manta para o sofá, cor clara");
+  await expect(item.getByRole("link", { name: "Amazon" })).toHaveAttribute("href", /amazon\.com\.br\/s\?k=Manta.+&tag=divinopresent-20$/);
+  await expect(item.getByRole("link", { name: "Mercado Livre" })).toHaveAttribute("href", /lista\.mercadolivre\.com\.br\/manta-para-o-sofa-cor-clara\?matt_word=eberlincoln&matt_tool=\d+$/);
+  await expect(bloco.locator(".aviso-parceiro")).toContainText("só o texto daquele item");
+});
+
+test("a busca do desejo não leva nome, grupo, tamanhos nem o pedido de oração", async ({ page }) => {
+  await abrirDemo(page);
+  await revelarAVo(page);
+  const links = page.locator(".procurar a");
+  expect(await links.count()).toBeGreaterThan(0);
+  for (const a of await links.all()) {
+    // Só a busca: a etiqueta de afiliado do Mercado Livre ("eberlincoln") vem depois do "?".
+    const busca = sem(decodeURIComponent(await a.getAttribute("href"))).split(/[?&]tag=|\?matt_/)[0];
+    for (const n of NOMES) expect(busca).not.toContain(sem(n));
+    expect(busca).not.toContain("saude");
+    expect(busca).not.toContain("36");
+    expect(await a.getAttribute("rel")).toContain("noreferrer");
+    expect(await a.getAttribute("referrerpolicy")).toBe("no-referrer");
+  }
 });
