@@ -28,7 +28,7 @@
   }
 
   // Eventos permitidos e o único parâmetro aceito (sem dados pessoais)
-  const PERMITIDOS = { grupo_criado: [], entrou_no_grupo: [], sorteio_feito: [], clique_presente: ["loja"], tour_concluido: ["tipo"] };
+  const PERMITIDOS = { grupo_criado: [], entrou_no_grupo: [], sorteio_feito: [], clique_presente: ["loja", "origem"], tour_concluido: ["tipo"] };
   function medir(nome, params = {}) {
     if (!ativo || !(nome in PERMITIDOS)) return;
     const limpo = {};

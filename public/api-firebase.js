@@ -256,6 +256,19 @@ export function criarApi(config) {
       ]);
       return { grupos, status: { aberto, sorteado, arquivado, cancelado }, criados7, sorteados7, em: Date.now() };
     }),
+    // Totais anônimos dos desejos (só de quem deu permissão), gravados pelo robô em estatisticas/desejos.
+    estatisticasDesejos: proteger(async () => {
+      if (!api.souAdmin()) throw new Error("Você não tem acesso a isso.");
+      const d = await getDoc(doc(db, "estatisticas", "desejos"));
+      return d.exists() ? d.data() : null;
+    }),
+    // Valores combinados nos grupos (campo "valor"), para média, menor e maior no painel.
+    // Lê os grupos não excluídos e devolve só esse campo: nenhum outro dado sai daqui.
+    valoresDosGrupos: proteger(async () => {
+      if (!api.souAdmin()) throw new Error("Você não tem acesso a isso.");
+      const snap = await getDocs(query(collection(db, "eventos"), where("status", "in", ["aberto", "sorteado", "arquivado"])));
+      return snap.docs.map((d) => String(d.data().valor || ""));
+    }),
 
     criarEvento: proteger(async (d) => {
       const nome = corta(d.nome, 60), meuNome = corta(d.meuNome, 40), dataRevelacao = corta(d.dataRevelacao, 10);
@@ -352,6 +365,7 @@ export function criarApi(config) {
           id, nome: nomes[id], dependente: id !== uid(),
           desejos: d.desejos || "", oracao: d.oracao || "", faixa: d.faixa || "", roupa: d.roupa || "",
           calcado: d.calcado || "", tamanhos: d.tamanhos || "", evitar: d.evitar || "",
+          contribuir: !!d.contribuir,
           comprou: cp.exists() && !!cp.data().comprou, acessoReiniciado: false,
         };
       };
@@ -472,6 +486,7 @@ export function criarApi(config) {
         roupa: ROUPAS.includes(d.roupa) ? d.roupa : "",
         calcado: /^(1[5-9]|[2-3]\d|4[0-6])$/.test(d.calcado || "") ? d.calcado : "",
         tamanhos: corta(d.tamanhos, 100), evitar: corta(d.evitar, 200),
+        contribuir: d.contribuir === true || d.contribuir === "sim",
       });
       return { ok: true };
     }),
