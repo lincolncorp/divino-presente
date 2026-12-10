@@ -1,5 +1,5 @@
 // Estatísticas anônimas dos desejos (funções puras, testadas em agregar.test.mjs).
-// Entram só as pessoas que marcaram a permissão no app. Nada identifica alguém:
+// Não entram as pessoas que marcaram "Não usar a minha lista" no app. Nada identifica alguém:
 // cada item conta uma vez por pessoa, e só aparece o que pelo menos MINIMO pessoas pediram;
 // um recorte (faixa de idade ou de valor) só aparece com pelo menos MINIMO pessoas.
 import { createRequire } from "node:module";
@@ -19,12 +19,12 @@ function contar(pessoas) {
     termos.forEach((t) => itens.set(t, (itens.get(t) || 0) + 1));
     cats.forEach((c) => categorias.set(c, (categorias.get(c) || 0) + 1));
   }
-  const topo = (m) => [...m].filter(([, n]) => n >= MINIMO).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, TOPO);
+  const topo = (m) => [...m].filter(([, n]) => n >= MINIMO).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, TOPO).map(([nome, n]) => ({ nome, n })); // Firestore não guarda lista dentro de lista
   return { itens: topo(itens), categorias: topo(categorias) };
 }
 
 /**
- * @param {Array<{desejos:string, faixa:string, valor:string}>} pessoas  só quem deu permissão
+ * @param {Array<{desejos:string, faixa:string, valor:string}>} pessoas  menos quem pediu para não usar a lista
  * @param {Date} agora
  */
 export function agregar(pessoas, agora = new Date()) {
