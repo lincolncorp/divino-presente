@@ -138,15 +138,15 @@ test("ordem das lojas: Shopee, Mercado Livre e por último Amazon", async ({ pag
       ideia: S.sugerir({ desejos: "caneca", faixa: "adulto", valor: "R$ 100" }, 1)[0].lojas.map((l) => l.nome),
     };
   });
-  expect(r.ativa).toBe(true); // em localhost e homologação, mesmo sem o código de afiliado
+  expect(r.ativa).toBe(true);
   for (const o of [r.barato, r.caro, r.ideia]) expect(o).toEqual(["Shopee", "Mercado Livre", "Amazon"]);
-  expect(r.url).toBe("https://shopee.com.br/search?keyword=Caneca%20personalizada");
+  expect(r.url).toMatch(/^https:\/\/shopee\.com\.br\/search\?keyword=Caneca%20personalizada&mmp_pid=an_18375321365&.*utm_source=an_18375321365/);
 });
 
 test("Shopee aparece na tela com o aviso de prazo de entrega", async ({ page }) => {
   await abrirDemo(page);
   await revelarAVo(page);
-  await expect(page.locator(".procurar a[data-loja=Shopee]").first()).toHaveAttribute("href", /^https:\/\/shopee\.com\.br\/search\?keyword=/);
+  await expect(page.locator(".procurar a[data-loja=Shopee]").first()).toHaveAttribute("href", /^https:\/\/shopee\.com\.br\/search\?keyword=[^&]+&mmp_pid=an_18375321365&/);
   await expect(page.locator(".procurar .aviso-parceiro")).toContainText("Na Shopee, confira o prazo de entrega");
 });
 
