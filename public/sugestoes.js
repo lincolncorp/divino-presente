@@ -42,16 +42,95 @@
     { id: "luminaria", titulo: "Luminária LED recarregável", palavras: ["luminária", "luz", "leitura", "mesa", "quarto"], faixas: ["adolescente", "adulto", "60mais"], preco: 35, busca: "luminaria de mesa led", link: "https://meli.la/2ZNZkF7" },
     { id: "carteira", titulo: "Carteira de couro legítimo", palavras: ["carteira", "couro"], faixas: ["adolescente", "adulto", "60mais"], preco: 42, busca: "carteira couro masculina", link: "https://meli.la/1Nic3xD" },
     { id: "bolsa", titulo: "Kit 3 necessaires", palavras: ["bolsa", "necessaire", "nécessaire", "viagem"], faixas: ["adolescente", "adulto", "60mais"], preco: 28, busca: "necessaire feminina", link: "https://meli.la/1pwmLCG" },
+    // Ampliação de 09/12/2026: categorias mais procuradas no Natal. Sem link fixo: abrem a busca da loja com a etiqueta de afiliado.
+    { id: "perfumem", titulo: "Perfume masculino", palavras: ["perfume masculino", "colônia masculina", "deo colônia", "malbec", "kaiak", "essencial"], faixas: ["adolescente", "adulto", "60mais"], preco: 120, busca: "perfume masculino presente", link: "" },
+    { id: "perfumef", titulo: "Perfume feminino", palavras: ["perfume feminino", "floratta", "lily", "egeo", "deo parfum"], faixas: ["adolescente", "adulto", "60mais"], preco: 120, busca: "perfume feminino presente", link: "" },
+    { id: "kitbanho", titulo: "Kit de banho com sabonetes e hidratante", palavras: ["sabonete", "banho", "kit banho", "hidratante corporal", "loção"], faixas: ["adolescente", "adulto", "60mais"], preco: 60, busca: "kit presente banho sabonete hidratante", link: "" },
+    { id: "barba", titulo: "Kit para barba", palavras: ["barba", "barbeador", "óleo de barba", "balm", "aparador"], faixas: ["adolescente", "adulto", "60mais"], preco: 70, busca: "kit barba presente", link: "" },
+    { id: "maquiagem", titulo: "Paleta de maquiagem", palavras: ["maquiagem", "batom", "sombra", "paleta", "rímel", "make"], faixas: ["adolescente", "adulto"], preco: 55, busca: "kit maquiagem presente", link: "" },
+    { id: "esmalte", titulo: "Kit de esmaltes", palavras: ["esmalte", "unha", "unhas", "manicure"], faixas: ["crianca", "adolescente", "adulto"], preco: 40, busca: "kit esmaltes presente", link: "" },
+    { id: "cabelo", titulo: "Kit de cuidados para o cabelo", palavras: ["shampoo", "cabelo", "máscara capilar", "condicionador", "creme de cabelo"], faixas: ["adolescente", "adulto", "60mais"], preco: 70, busca: "kit tratamento capilar presente", link: "" },
+    { id: "secador", titulo: "Escova secadora de cabelo", palavras: ["secador", "escova secadora", "chapinha", "prancha", "babyliss", "modelador"], faixas: ["adolescente", "adulto"], preco: 150, busca: "escova secadora cabelo", link: "" },
+    { id: "relogio", titulo: "Relógio de pulso", palavras: ["relógio", "relogio"], faixas: ["adolescente", "adulto", "60mais"], preco: 90, busca: "relogio de pulso presente", link: "" },
+    { id: "smartwatch", titulo: "Smartwatch", palavras: ["smartwatch", "relógio inteligente", "smartband", "pulseira inteligente"], faixas: ["adolescente", "adulto"], preco: 150, busca: "smartwatch", link: "" },
+    { id: "bijuteria", titulo: "Colar ou brinco delicado", palavras: ["colar", "brinco", "brincos", "pulseira", "anel", "bijuteria", "joia", "semijoia"], faixas: ["adolescente", "adulto", "60mais"], preco: 50, busca: "colar feminino presente", link: "" },
+    { id: "oculos", titulo: "Óculos de sol", palavras: ["óculos", "oculos", "óculos de sol"], faixas: ["adolescente", "adulto"], preco: 70, busca: "oculos de sol", link: "" },
+    { id: "bone", titulo: "Boné", palavras: ["boné", "bone", "chapéu"], faixas: ["crianca", "adolescente", "adulto"], preco: 50, busca: "bone aba curva", link: "" },
+    { id: "mochila", titulo: "Mochila", palavras: ["mochila", "bolsa escolar", "notebook"], faixas: ["crianca", "adolescente", "adulto"], preco: 100, busca: "mochila", link: "" },
+    { id: "bolsaf", titulo: "Bolsa feminina", palavras: ["bolsa feminina", "bolsa transversal", "bolsa de ombro", "bolsinha"], faixas: ["adolescente", "adulto", "60mais"], preco: 80, busca: "bolsa feminina transversal", link: "" },
+    { id: "tenis", titulo: "Tênis", palavras: ["tênis", "tenis", "sapatênis"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 150, busca: "tenis", link: "" },
+    { id: "chinelobr", titulo: "Chinelo de dedo", palavras: ["chinelo", "havaianas", "sandália", "rasteirinha"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 40, busca: "chinelo havaianas", link: "" },
+    { id: "meias", titulo: "Kit de meias", palavras: ["meia", "meias"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 35, busca: "kit meias", link: "" },
+    { id: "pijama", titulo: "Pijama", palavras: ["pijama", "camisola", "roupa de dormir"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 70, busca: "pijama", link: "" },
+    { id: "camiseta", titulo: "Camiseta básica de algodão", palavras: ["camiseta", "blusa", "t-shirt", "blusinha"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 45, busca: "camiseta algodao", link: "" },
+    { id: "bermuda", titulo: "Bermuda", palavras: ["bermuda", "short", "shorts"], faixas: ["crianca", "adolescente", "adulto"], preco: 60, busca: "bermuda", link: "" },
+    { id: "vestido", titulo: "Vestido", palavras: ["vestido", "saia", "saída de praia"], faixas: ["crianca", "adolescente", "adulto"], preco: 80, busca: "vestido", link: "" },
+    { id: "moletom", titulo: "Moletom", palavras: ["moletom", "casaco", "jaqueta", "blusa de frio", "agasalho"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 100, busca: "moletom", link: "" },
+    { id: "cueca", titulo: "Kit de cuecas", palavras: ["cueca", "cuecas", "boxer"], faixas: ["adolescente", "adulto"], preco: 50, busca: "kit cueca boxer", link: "" },
+    { id: "lingerie", titulo: "Kit de calcinhas", palavras: ["calcinha", "lingerie", "sutiã"], faixas: ["adolescente", "adulto"], preco: 50, busca: "kit calcinhas", link: "" },
+    { id: "toalha", titulo: "Jogo de toalhas", palavras: ["toalha", "toalhas", "roupão"], faixas: ["adulto", "60mais"], preco: 80, busca: "jogo de toalhas banho", link: "" },
+    { id: "cama", titulo: "Jogo de lençol", palavras: ["lençol", "lencol", "jogo de cama", "fronha", "edredom"], faixas: ["adulto", "60mais"], preco: 90, busca: "jogo de lencol", link: "" },
+    { id: "travesseiro", titulo: "Travesseiro", palavras: ["travesseiro", "almofada"], faixas: ["adolescente", "adulto", "60mais"], preco: 60, busca: "travesseiro", link: "" },
+    { id: "panela", titulo: "Jogo de panelas antiaderente", palavras: ["panela", "panelas", "frigideira", "caçarola"], faixas: ["adulto", "60mais"], preco: 150, busca: "jogo de panelas antiaderente", link: "" },
+    { id: "airfryer", titulo: "Air fryer", palavras: ["air fryer", "airfryer", "fritadeira"], faixas: ["adulto", "60mais"], preco: 300, busca: "air fryer", link: "" },
+    { id: "liquidificador", titulo: "Liquidificador ou mixer", palavras: ["liquidificador", "mixer", "batedeira", "processador"], faixas: ["adulto", "60mais"], preco: 150, busca: "mixer de mao", link: "" },
+    { id: "utensilios", titulo: "Kit de utensílios de cozinha", palavras: ["utensílio", "utensilios", "espátula", "talheres", "facas", "tábua"], faixas: ["adulto", "60mais"], preco: 60, busca: "kit utensilios cozinha silicone", link: "" },
+    { id: "potes", titulo: "Kit de potes herméticos", palavras: ["pote", "potes", "organizador", "marmita"], faixas: ["adulto", "60mais"], preco: 60, busca: "kit potes hermeticos", link: "" },
+    { id: "copos", titulo: "Jogo de copos ou taças", palavras: ["copo", "copos", "taça", "taças"], faixas: ["adulto", "60mais"], preco: 60, busca: "jogo de tacas", link: "" },
+    { id: "copotermico", titulo: "Copo térmico", palavras: ["copo térmico", "stanley", "tumbler", "copo stanley"], faixas: ["adolescente", "adulto"], preco: 90, busca: "copo termico inox", link: "" },
+    { id: "vinho", titulo: "Vinho para presente", palavras: ["vinho", "vinhos", "espumante"], faixas: ["adulto", "60mais"], preco: 70, busca: "vinho tinto presente", link: "" },
+    { id: "cerveja", titulo: "Kit cerveja artesanal", palavras: ["cerveja", "chopp", "copo de cerveja"], faixas: ["adulto", "60mais"], preco: 80, busca: "kit cerveja presente", link: "" },
+    { id: "churrasco", titulo: "Kit churrasco", palavras: ["churrasco", "faca de churrasco", "avental", "espeto", "grelha"], faixas: ["adulto", "60mais"], preco: 80, busca: "kit churrasco presente", link: "" },
+    { id: "ferramentas", titulo: "Jogo de ferramentas", palavras: ["ferramenta", "ferramentas", "chave", "parafusadeira", "furadeira"], faixas: ["adulto", "60mais"], preco: 120, busca: "jogo de ferramentas", link: "" },
+    { id: "carro", titulo: "Acessório para carro", palavras: ["carro", "suporte celular", "aspirador portátil", "cheirinho"], faixas: ["adulto"], preco: 50, busca: "acessorios para carro", link: "" },
+    { id: "pesca", titulo: "Kit de pesca", palavras: ["pesca", "pescar", "molinete", "anzol", "vara"], faixas: ["adulto", "60mais"], preco: 100, busca: "kit pesca", link: "" },
+    { id: "futebol", titulo: "Bola de futebol", palavras: ["bola", "futebol", "chuteira"], faixas: ["crianca", "adolescente", "adulto"], preco: 70, busca: "bola de futebol", link: "" },
+    { id: "camisatime", titulo: "Camisa de time", palavras: ["camisa do", "camisa de time", "flamengo", "corinthians", "palmeiras", "são paulo", "vasco", "santos", "grêmio", "cruzeiro", "atlético"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 150, busca: "camisa de time", link: "" },
+    { id: "academia", titulo: "Acessório de academia", palavras: ["academia", "treino", "halter", "elástico", "yoga", "tapete", "corda"], faixas: ["adolescente", "adulto"], preco: 60, busca: "kit elasticos treino", link: "" },
+    { id: "bike", titulo: "Acessório para bicicleta", palavras: ["bicicleta", "bike", "capacete", "pedal"], faixas: ["crianca", "adolescente", "adulto"], preco: 80, busca: "acessorios bicicleta", link: "" },
+    { id: "caixasom", titulo: "Caixa de som bluetooth", palavras: ["caixa de som", "caixinha", "som", "jbl", "speaker"], faixas: ["adolescente", "adulto"], preco: 120, busca: "caixa de som bluetooth", link: "" },
+    { id: "powerbank", titulo: "Carregador portátil", palavras: ["carregador", "power bank", "powerbank", "bateria"], faixas: ["adolescente", "adulto"], preco: 80, busca: "carregador portatil power bank", link: "" },
+    { id: "capinha", titulo: "Capinha e película para celular", palavras: ["capinha", "capa de celular", "película", "celular"], faixas: ["adolescente", "adulto"], preco: 30, busca: "capinha celular", link: "" },
+    { id: "headset", titulo: "Headset gamer", palavras: ["headset", "gamer", "headphone", "fone gamer"], faixas: ["adolescente", "adulto"], preco: 120, busca: "headset gamer", link: "" },
+    { id: "mouse", titulo: "Mouse e teclado sem fio", palavras: ["mouse", "teclado", "mousepad", "computador", "pc"], faixas: ["adolescente", "adulto"], preco: 90, busca: "kit teclado mouse sem fio", link: "" },
+    { id: "controle", titulo: "Controle para videogame", palavras: ["controle", "videogame", "playstation", "ps4", "ps5", "xbox", "nintendo", "switch"], faixas: ["crianca", "adolescente", "adulto"], preco: 200, busca: "controle videogame", link: "" },
+    { id: "giftcard", titulo: "Cartão-presente", palavras: ["vale-presente", "vale presente", "gift card", "cartão presente", "roblox", "free fire", "google play", "steam"], faixas: ["crianca", "adolescente", "adulto"], preco: 50, busca: "cartao presente", link: "" },
+    { id: "kindle", titulo: "Leitor de livros digitais", palavras: ["kindle", "e-reader", "ebook"], faixas: ["adolescente", "adulto", "60mais"], preco: 400, busca: "kindle", link: "" },
+    { id: "romance", titulo: "Livro de romance cristão", palavras: ["romance", "ficção", "história", "livros"], faixas: ["adolescente", "adulto", "60mais"], preco: 45, busca: "livro romance cristao", link: "" },
+    { id: "bibliaj", titulo: "Bíblia jovem com capa bonita", palavras: ["bíblia jovem", "biblia jovem", "bíblia de estudo", "anotações"], faixas: ["adolescente", "adulto"], preco: 80, busca: "biblia jovem", link: "" },
+    { id: "caderno", titulo: "Caderno ou planner", palavras: ["caderno", "planner", "agenda", "diário", "papelaria", "caneta", "canetas"], faixas: ["crianca", "adolescente", "adulto"], preco: 45, busca: "planner 2027", link: "" },
+    { id: "vela", titulo: "Vela aromática ou difusor", palavras: ["vela", "aromática", "difusor", "aromatizador", "incenso"], faixas: ["adolescente", "adulto", "60mais"], preco: 50, busca: "vela aromatica presente", link: "" },
+    { id: "porta", titulo: "Porta-retrato", palavras: ["porta-retrato", "porta retrato", "foto", "fotos", "álbum"], faixas: ["adulto", "60mais"], preco: 40, busca: "porta retrato", link: "" },
+    { id: "decor", titulo: "Enfeite de decoração", palavras: ["decoração", "enfeite", "quadro", "decor"], faixas: ["adulto", "60mais"], preco: 50, busca: "quadro decorativo", link: "" },
+    { id: "massageador", titulo: "Massageador elétrico", palavras: ["massageador", "massagem", "dor nas costas", "relaxar"], faixas: ["adulto", "60mais"], preco: 90, busca: "massageador eletrico", link: "" },
+    { id: "boneca", titulo: "Boneca", palavras: ["boneca", "barbie", "baby alive", "bebê reborn", "reborn"], faixas: ["crianca"], preco: 90, busca: "boneca infantil", link: "" },
+    { id: "carrinho", titulo: "Carrinho de brinquedo", palavras: ["carrinho", "hot wheels", "caminhão", "controle remoto"], faixas: ["crianca"], preco: 70, busca: "carrinho brinquedo", link: "" },
+    { id: "slime", titulo: "Kit slime", palavras: ["slime", "massinha", "geleca", "amoeba"], faixas: ["crianca"], preco: 40, busca: "kit slime infantil", link: "" },
+    { id: "dinossauro", titulo: "Dinossauro de brinquedo", palavras: ["dinossauro", "dino", "jurassic"], faixas: ["crianca"], preco: 60, busca: "dinossauro brinquedo", link: "" },
+    { id: "heroi", titulo: "Boneco de super-herói", palavras: ["homem-aranha", "homem aranha", "super-herói", "heroi", "batman", "boneco"], faixas: ["crianca"], preco: 70, busca: "boneco super heroi", link: "" },
+    { id: "jogocrianca", titulo: "Jogo educativo infantil", palavras: ["jogo educativo", "quebra-cabeça infantil", "memória", "dominó"], faixas: ["crianca"], preco: 50, busca: "jogo educativo infantil", link: "" },
+    { id: "patins", titulo: "Patins ou skate", palavras: ["patins", "skate", "patinete"], faixas: ["crianca", "adolescente"], preco: 180, busca: "patins infantil", link: "" },
+    { id: "mochilainf", titulo: "Mochila infantil", palavras: ["mochila infantil", "lancheira", "estojo", "material escolar"], faixas: ["crianca"], preco: 80, busca: "mochila infantil", link: "" },
+    { id: "pet", titulo: "Presente para o pet", palavras: ["cachorro", "gato", "pet", "ração", "coleira"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 50, busca: "brinquedo para cachorro", link: "" },
+    { id: "violao", titulo: "Acessório para violão", palavras: ["violão", "violao", "guitarra", "palheta", "capotraste", "ukulele", "teclado musical"], faixas: ["adolescente", "adulto"], preco: 60, busca: "kit acessorios violao", link: "" },
   ];
 
   const sem = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  // A palavra do catálogo aparece no texto como palavra inteira (aceita plural): "anel" não casa com "panela".
+  const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const tem = (texto, p) => new RegExp("(^|[^a-z0-9])" + escRe(sem(p)) + "(s|es)?(?![a-z0-9])").test(texto);
+
+  // Mercado Livre Afiliados: os parâmetros de rastreio que o Gerador de link usa (etiqueta eberlincoln).
+  const ML_AFILIADO = "matt_word=eberlincoln&matt_tool=58627227";
+  const buscaML = (termos) => "https://lista.mercadolivre.com.br/" + encodeURIComponent(sem(termos).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")) + "?" + ML_AFILIADO;
 
   // Termo de idade para a busca da Amazon (adulto não precisa de filtro).
   const IDADE = { crianca: "infantil", adolescente: "juvenil" };
 
   function buscaAmazon(item, palavrasDoDesejo, faixa, teto) {
     const termos = [];
-    const add = (t) => { const k = sem(t); if (k && !termos.some((x) => sem(x) === k)) termos.push(t); };
+    // não repete palavra que já está na busca ("air fryer" + "air fryer" vira só "air fryer")
+    const add = (t) => { const k = sem(t); if (k && !sem(termos.join(" ")).split(/\s+/).includes(k) && !termos.some((x) => sem(x) === k)) termos.push(t); };
     palavrasDoDesejo.forEach(add);
     item.busca.split(/\s+/).forEach(add);
     if (IDADE[faixa]) add(IDADE[faixa]);
@@ -80,20 +159,101 @@
       .filter((i) => !proibido || !proibido.includes(sem(i.titulo).split(" ")[0]))
       .filter((i) => teto == null || i.preco <= teto * 1.15)
       .map((i) => {
-        const acertos = i.palavras.filter((p) => texto.includes(sem(p))).length;
+        const acertos = i.palavras.filter((p) => tem(texto, p)).length;
         const pontos = acertos * 10 + (faixa && i.faixas.includes(faixa) ? 3 : 0) + (faixa ? 0 : 1);
-        return { item: i, acertos, palavrasDoDesejo: i.palavras.filter((p) => texto.includes(sem(p))), pontos };
+        return { item: i, acertos, palavrasDoDesejo: i.palavras.filter((p) => tem(texto, p)), pontos };
       })
       .filter((c) => !faixa || c.item.faixas.includes(faixa))
       .sort((a, b) => b.pontos - a.pontos || a.item.preco - b.item.preco);
     return candidatos.slice(0, quantidade).map(({ item, acertos, palavrasDoDesejo }) => {
-      const ml = item.link || "https://lista.mercadolivre.com.br/" + encodeURIComponent(item.busca.replace(/\s+/g, "-"));
+      const ml = item.link || buscaML(item.busca);
       const lojas = [];
       if (AMAZON_TAG) lojas.push({ nome: "Amazon", url: buscaAmazon(item, palavrasDoDesejo, faixa, teto), afiliado: true });
-      lojas.push({ nome: "Mercado Livre", url: ml, afiliado: !!item.link });
+      lojas.push({ nome: "Mercado Livre", url: ml, afiliado: true });
       return { id: item.id, titulo: item.titulo, preco: item.preco, combinaComDesejo: acertos > 0, url: lojas[0].url, lojas };
     });
   }
 
-  window.Sugestoes = { sugerir, CATALOGO, temAmazon: !!AMAZON_TAG };
+  /**
+   * Separa a lista de desejos em itens para o botão "Procurar": uma linha, vírgula ou ponto e vírgula por item.
+   * Tira marcadores ("- ", "1)") e começos como "gostaria de ganhar um".
+   */
+  function itensDoDesejo(desejos, maximo = 6) {
+    const vistos = new Set();
+    // "Manta para o sofá, cor clara": o pedaço depois da vírgula que só qualifica o anterior fica junto.
+    const QUALIFICA = /^(?:cor|cores|tamanho|tam\b|n[ºo°]|numero|número|de prefer|prefer|pode ser|modelo|marca|sem\b|com\b|tipo|estilo|que\b|mas\b)/i;
+    const partes = [];
+    for (const linha of String(desejos || "").split(/\n|;|•/))
+      linha.split(",").forEach((t, i) => (i > 0 && QUALIFICA.test(t.trim()) ? (partes[partes.length - 1] += "," + t) : partes.push(t)));
+    return partes
+      .map((t) => t.trim()
+        .replace(/^\s*(?:[-*–•·]|\d+\s*[.)-])\s*/, "")
+        .replace(/^(?:e|ou)\s+/i, "")
+        .replace(/^(?:eu\s+)?(?:gostaria|queria|quero|adoraria)\s+(?:de\s+)?(?:ganhar\s+)?/i, "")
+        .replace(/^(?:um|uma|uns|umas)\s+/i, "")
+        .replace(/[.!?:]+$/, "")
+        .replace(/\s+/g, " ")
+        .trim())
+      .map((t) => (t.length > 60 ? t.slice(0, 60).replace(/\s+\S*$/, "") : t))
+      .filter((t) => t.length >= 3 && /[a-zà-ú]/i.test(t) && !vistos.has(sem(t)) && vistos.add(sem(t)))
+      .slice(0, maximo);
+  }
+
+  /**
+   * Links de busca de UM item da lista de desejos, abertos só quando a pessoa toca.
+   * Leva só o texto daquele item (e \"infantil\", quando é criança): nunca nome nem grupo.
+   */
+  function buscarDesejo(item, { faixa = "" } = {}) {
+    const termos = [item, faixa === "crianca" ? IDADE.crianca : ""].join(" ").trim();
+    const lojas = [];
+    if (AMAZON_TAG) lojas.push({ nome: "Amazon", url: "https://www.amazon.com.br/s?k=" + encodeURIComponent(termos) + "&tag=" + encodeURIComponent(AMAZON_TAG) });
+    lojas.push({ nome: "Mercado Livre", url: buscaML(termos) });
+    return lojas;
+  }
+
+  // Valor do grupo em reais: "até R$ 80" -> 80; "R$ 50 a R$ 100" -> 100 (o teto); "1.000" -> 1000. Sem número: null.
+  function valorEmReais(texto) {
+    const nums = (String(texto || "").match(/\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?/g) || [])
+      .map((n) => parseFloat(/\.\d{3}/.test(n) ? n.replace(/\./g, "").replace(",", ".") : n.replace(",", ".")))
+      .filter((n) => n >= 1 && n <= 5000);
+    return nums.length ? Math.max(...nums) : null;
+  }
+
+  const FAIXAS_VALOR = [[0, 30, "até R$ 30"], [30, 50, "R$ 31 a 50"], [50, 80, "R$ 51 a 80"], [80, 100, "R$ 81 a 100"], [100, 150, "R$ 101 a 150"], [150, Infinity, "acima de R$ 150"]];
+  const faixaDoValor = (v) => FAIXAS_VALOR.find(([a, b]) => v > a && v <= b) || FAIXAS_VALOR[0];
+
+  /** Média, mediana, menor e maior valor dos grupos, e quantos grupos e produtos do catálogo há em cada faixa. */
+  function resumoValores(textos) {
+    const vals = textos.map(valorEmReais).filter((v) => v != null).sort((a, b) => a - b);
+    const meio = vals.length >> 1;
+    const faixas = FAIXAS_VALOR.map(([a, b, rotulo]) => ({
+      rotulo,
+      grupos: vals.filter((v) => v > a && v <= b).length,
+      produtos: CATALOGO.filter((i) => i.preco > a && i.preco <= b).length,
+    }));
+    return {
+      total: textos.length, comValor: vals.length,
+      media: vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null,
+      mediana: vals.length ? (vals.length % 2 ? vals[meio] : (vals[meio - 1] + vals[meio]) / 2) : null,
+      menor: vals.length ? vals[0] : null, maior: vals.length ? vals[vals.length - 1] : null,
+      faixas,
+    };
+  }
+
+  /** Ideias do catálogo que o texto cita (palavra inteira). Usado também pelo robô das estatísticas. */
+  function categoriasDoTexto(texto) {
+    const t = " " + sem(texto) + " ";
+    return CATALOGO.filter((i) => i.palavras.some((p) => tem(t, p)));
+  }
+
+  /** Item da lista em forma comparável: sem acentos, números, tamanhos e pontuação; até 4 palavras. */
+  function termoDoItem(item) {
+    return sem(item)
+      .replace(/\b(?:tamanho|tam|n|no|numero|cor|marca|modelo)\b.*$/, "")
+      .replace(/[^a-z\s-]/g, " ")
+      .replace(/\b(?:um|uma|uns|umas|o|a|os|as|de|do|da|dos|das|para|pra|e|ou)\b/g, " ")
+      .replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ");
+  }
+
+  window.Sugestoes = { sugerir, itensDoDesejo, buscarDesejo, valorEmReais, resumoValores, faixaDoValor, categoriasDoTexto, termoDoItem, CATALOGO, temAmazon: !!AMAZON_TAG };
 })();

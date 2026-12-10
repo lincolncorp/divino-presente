@@ -2,6 +2,6 @@
   "name": "divino-presente-lembretes",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node regras.test.mjs", "simular": "node enviar.mjs --simular" },
+  "scripts": { "test": "node regras.test.mjs && node agregar.test.mjs", "simular": "node enviar.mjs --simular" },
   "dependencies": { "firebase-admin": "^12.7.0" }
 }

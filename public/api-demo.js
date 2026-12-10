@@ -2,6 +2,13 @@
 // o fluxo trocando de "pessoa". Não usar para o sorteio de verdade.
 (function () {
   const CHAVE = "divino-presente-demo-v3";
+  // Exemplo (inventado) do formato que o robô grava em estatisticas/desejos; aparece com ?demo&admin&exemplo-desejos.
+  const EXEMPLO_DESEJOS = {
+    atualizadoEm: "2026-12-10T06:00:00.000Z", minimo: 5, pessoas: 42,
+    geral: { itens: [["perfume", 9], ["chocolate", 7], ["livro", 6]], categorias: [["Perfume feminino", 8], ["Tubo de M&M’s para presente", 7]] },
+    grupos: [{ faixa: "adulto", pessoas: 18, itens: [["perfume", 6]], categorias: [["Perfume feminino", 7], ["Kit skincare e maquiagem", 5]] }],
+    porValor: [{ rotulo: "R$ 31 a 50", pessoas: 15, categorias: [["Tubo de M&M’s para presente", 5]] }],
+  };
   const PESSOAS = [
     { uid: "u1", nome: "Você (organizador)" },
     { uid: "u2", nome: "Vó Maria" },
@@ -124,7 +131,7 @@
         vagas: e.status === "aberto" ? e.participantes.filter((p) => p.vaga && !p.respVaga).map((p) => ({ id: p.id, nome: p.nome })) : [] };
       const org = e.organizadorUid === u;
       const assumidas = assumirDemo(e, me);
-      const dados = (p) => ({ id: p.id, nome: p.nome, dependente: p !== me, desejos: p.desejos || "", oracao: p.oracao || "", faixa: p.faixa || "", roupa: p.roupa || "", calcado: p.calcado || "", tamanhos: p.tamanhos || "", evitar: p.evitar || "", comprou: !!p.comprou, acessoReiniciado: p === me ? me.acessoReiniciado : false });
+      const dados = (p) => ({ id: p.id, nome: p.nome, dependente: p !== me, desejos: p.desejos || "", oracao: p.oracao || "", faixa: p.faixa || "", roupa: p.roupa || "", calcado: p.calcado || "", tamanhos: p.tamanhos || "", evitar: p.evitar || "", contribuir: !!p.contribuir, comprou: !!p.comprou, acessoReiniciado: p === me ? me.acessoReiniciado : false });
       const pessoas = [me, ...e.participantes.filter((p) => p.responsavel === me.id)].map(dados);
       const nomePid = (pid) => (e.participantes.find((x) => x.id === pid) || {}).nome || "?";
       return {
@@ -206,6 +213,7 @@
       me.roupa = String(d.roupa || "").slice(0, 12);
       me.calcado = String(d.calcado || "").slice(0, 2);
       me.evitar = String(d.evitar || "").slice(0, 200);
+      me.contribuir = d.contribuir === true || d.contribuir === "sim";
       return { ok: true };
     },
     sortear(u, d) {
@@ -312,6 +320,15 @@
       evs.forEach((e) => { if (e.status in status) status[e.status]++; });
       return { grupos: evs.length, status,
         criados7: evs.length, sorteados7: status.sorteado, em: Date.now() };
+    },
+    // Na demonstração não há robô: o painel mostra o exemplo de como os totais aparecem.
+    async estatisticasDesejos() {
+      await espera();
+      return /[?&]exemplo-desejos\b/.test(location.search) ? EXEMPLO_DESEJOS : null;
+    },
+    async valoresDosGrupos() {
+      await espera();
+      return Object.values(ler().eventos || {}).filter((e) => e.status !== "cancelado").map((e) => String(e.valor || ""));
     },
     // lembretes simulados
     async lembretesSuportados() { return true; },

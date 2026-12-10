@@ -12,6 +12,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function logado() { return request.auth != null; }
+    // Dono do app (painel). Mesmo e-mail de ADMIN_EMAIL em public/api-firebase.js.
+    function dono() { return logado() && request.auth.token.email == 'lincolncorp@gmail.com' && request.auth.token.email_verified == true; }
     function caminho(e) { return /databases/$(database)/documents/eventos/$(e); }
     function ev(e) { return get(caminho(e)).data; }
     function evDepois(e) { return getAfter(caminho(e)).data; }
@@ -69,6 +71,12 @@ service cloud.firestore {
       allow create, update: if logado() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['tokens', 'ativo', 'atualizadoEm', 'fuso', 'ultimo', 'ultimoDia'])
         && request.resource.data.get('tokens', []) is list && request.resource.data.get('tokens', []).size() <= 10;
+    }
+
+    // Totais anônimos dos desejos de quem deu permissão, gravados pelo robô (conta de serviço). Só o dono lê.
+    match /estatisticas/{doc} {
+      allow read: if dono();
+      allow write: if false;
     }
 
     match /eventos/{e} {
@@ -165,7 +173,9 @@ service cloud.firestore {
       match /perfis/{uid} {
         allow read: if logado() && (possoAgirComo(e, uid) || euOuMeuDepTirou(e, uid));
         allow create, update: if logado() && possoAgirComo(e, uid)
-          && request.resource.data.keys().hasOnly(['desejos', 'oracao', 'faixa', 'roupa', 'calcado', 'tamanhos', 'evitar'])
+          && request.resource.data.keys().hasOnly(['desejos', 'oracao', 'faixa', 'roupa', 'calcado', 'tamanhos', 'evitar', 'contribuir'])
+          // permissão (opcional) para a lista entrar, anônima e somada, nas estatísticas de desejos
+          && (!('contribuir' in request.resource.data) || request.resource.data.contribuir is bool)
           && (!('roupa' in request.resource.data) || txt(request.resource.data.roupa, 12))
           && (!('calcado' in request.resource.data) || txt(request.resource.data.calcado, 2))
           && txt(request.resource.data.desejos, 600) && txt(request.resource.data.oracao, 400)

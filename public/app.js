@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612080830";
+  const VERSAO = "202612100300";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -200,7 +200,7 @@
   const confirmar = (msg, sim = "Confirmar") =>
     janela(`<p>${msg}</p><div class="linha"><button class="btn secundario" data-resp="nao">Cancelar</button><button class="btn" data-resp="sim">${esc(sim)}</button></div>`).then((r) => r === "sim");
 
-  document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("a[data-loja]"); if (a) medir("clique_presente", { loja: a.dataset.loja }); });
+  document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("a[data-loja]"); if (a) medir("clique_presente", { loja: a.dataset.loja, origem: a.dataset.origem || "ideia" }); });
   const medir = (n, p) => { try { window.Medicao && window.Medicao.medir(n, p); } catch {} };
 
   // ---------- nomes repetidos ----------
@@ -823,7 +823,8 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
         ? (ev.status === "aberto" ? `O que ${esc(ev.atual.nome)} gostaria de ganhar?` : `Desejos e oração de ${esc(ev.atual.nome)}`)
         : (ev.status === "aberto" ? "O que você gostaria de ganhar?" : "Meus desejos e oração")}</h3>
       <label>Lista de desejos <small>(só quem te tirar vai ver)</small>
-        <textarea name="desejos" rows="3" maxlength="600" placeholder="ex.: livro, manta, chocolate meio amargo…">${esc(ev.atual.desejos)}</textarea></label>
+        <textarea name="desejos" rows="3" maxlength="600" placeholder="ex.: livro, manta, chocolate meio amargo…">${esc(ev.atual.desejos)}</textarea>
+        <small class="suave">Separe os itens por vírgula ou um por linha: quem te tirar pode procurar cada um na loja com um toque.</small></label>
       <div class="ajuda" role="group" aria-labelledby="tituloAjuda">
         <h4 id="tituloAjuda" class="ajuda-titulo">Ajude quem te tirar <small>(opcional)</small></h4>
         <label>Faixa de idade
@@ -841,6 +842,8 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       </div>
       <label>🙏 Pedido de oração <small>(opcional — quem te tirar vai orar por você)</small>
         <textarea name="oracao" rows="2" maxlength="400" placeholder="ex.: pela saúde da família">${esc(ev.atual.oracao)}</textarea></label>
+      <label class="contribuir"><input type="checkbox" name="contribuir" value="sim" ${ev.atual.contribuir ? "checked" : ""}>
+        <span>Ajude a melhorar as ideias de presente: permitir que o Divino Presente use, de forma anônima e somada, os itens da minha lista e minha faixa de idade para escolher as ideias de presente que indicamos no app e nos nossos canais (o app não vende: leva às lojas parceiras). <a href="/privacidade#estatisticas" target="_blank" rel="noopener">Saiba mais</a></span></label>
       <button class="btn" type="submit">Salvar</button>
     </form>`;
 
@@ -969,7 +972,8 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
         </div>
 
         <div class="bloco desejos"><h4>🎁 Gostaria de ganhar</h4>
-          <p>${a.desejos ? nl(a.desejos) : `<span class="suave">Ainda não escreveu. Pergunte pelo correio secreto!</span>`}</p></div>
+          <p>${a.desejos ? nl(a.desejos) : `<span class="suave">Ainda não escreveu. Pergunte pelo correio secreto!</span>`}</p>
+          ${blocoProcurar(a)}</div>
 
         <div class="bloco dicas">
           <h4>💡 Dicas para o presente</h4>
@@ -982,15 +986,32 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       </div>`;
   }
 
+  const linkLoja = (l, origem) => `<a class="btn secundario pequeno-btn" data-loja="${esc(l.nome)}" data-origem="${origem}" target="_blank" rel="noopener noreferrer sponsored" referrerpolicy="no-referrer" href="${esc(l.url)}">${esc(l.nome)}</a>`;
+
+  // "Procurar este desejo": cada item da lista vira uma busca na loja, aberta só quando a pessoa toca.
+  // O link leva só o texto daquele item; nunca o nome, o grupo, os tamanhos ou o pedido de oração.
+  function blocoProcurar(a) {
+    if (!window.Sugestoes || !window.Sugestoes.itensDoDesejo) return "";
+    const itens = window.Sugestoes.itensDoDesejo(a.desejos);
+    if (!itens.length) return "";
+    return `<div class="procurar"><p class="ideias-titulo">Procurar o que foi pedido</p>
+      <ul class="ideias">${itens.map((t) => `
+        <li><span><b>${esc(t)}</b></span>
+          <span class="lojas">${window.Sugestoes.buscarDesejo(t, { faixa: a.faixa }).map((l) => linkLoja(l, "desejo")).join("")}</span></li>`).join("")}
+      </ul>
+      <p class="pequeno aviso-parceiro">Ao tocar, só o texto daquele item vai como busca para a loja, sem nome nem grupo. Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você.</p>
+    </div>`;
+  }
+
   // Sugestões de presente: escolhidas no próprio celular; o link nunca leva nome nem desejos.
   function blocoSugestoes(a, ev) {
     if (!window.Sugestoes) return "";
     const lista = window.Sugestoes.sugerir({ desejos: a.desejos, faixa: a.faixa, evitar: a.evitar, valor: ev.valor });
     if (!lista.length) return "";
-    return `<div class="sugestoes"><p class="ideias-titulo">Ideias que combinam</p>
+    return `<div class="sugestoes"><p class="ideias-titulo">Outras ideias que combinam</p>
       <ul class="ideias">${lista.map((s) => `
         <li><span><b>${esc(s.titulo)}</b><small>${s.combinaComDesejo ? "✓ combina com o pedido · " : ""}~R$ ${s.preco}</small></span>
-          <span class="lojas">${s.lojas.map((l) => `<a class="btn secundario pequeno-btn" data-loja="${esc(l.nome)}" target="_blank" rel="noopener noreferrer sponsored" referrerpolicy="no-referrer" href="${esc(l.url)}">${esc(l.nome)}</a>`).join("")}</span></li>`).join("")}
+          <span class="lojas">${s.lojas.map((l) => linkLoja(l, "ideia")).join("")}</span></li>`).join("")}
       </ul>
       <p class="pequeno aviso-parceiro">Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você. Nenhum dado seu vai no link.${window.Sugestoes.temAmazon ? " Como Associado da Amazon, o Divino Presente ganha com compras qualificadas." : ""}</p>
     </div>`;
@@ -1118,6 +1139,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
     if (fp) fp.onsubmit = async (e) => {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(fp));
+      d.contribuir = d.contribuir === "sim"; // caixinha desmarcada não aparece no formulário
       const r = await tentar(() => api.salvarPerfil({ eventId: ev.id, ...d, como: ev.atual.id }), fp.querySelector("button"));
       if (r) {
         Object.assign(ev.atual, d); aviso(ev.atual.dependente ? `Pronto! Informações de ${ev.atual.nome} salvas.` : "Pronto! Suas informações foram salvas.");
@@ -1164,7 +1186,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
     const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "—");
     app().innerHTML = `
       <header class="topo"><a href="#/" class="voltar">‹ Início</a><h2>📊 Painel</h2>
-        <p class="suave pequeno">Só números do app inteiro. Nenhum nome, desejo, pedido de oração ou sorteio é lido.</p></header>
+        <p class="suave pequeno">Só números do app inteiro. Dos grupos, só o valor combinado é usado; nenhum nome, desejo, pedido de oração ou sorteio aparece.</p></header>
       <section class="cartao"><h3>Pessoas (logins)</h3>
         <p class="pequeno">Quantas pessoas já entraram, e quando, fica no console do Firebase, em Authentication › Usuários.</p>
         <a class="btn secundario" href="https://console.firebase.google.com/project/divino-presente/authentication/users" target="_blank" rel="noopener" data-logins>Ver logins no console do Firebase</a></section>
@@ -1193,9 +1215,66 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       <section class="cartao"><h3>Últimos 7 dias</h3><div class="painel-grade">
         ${num("grupos criados", n(r.criados7))}
         ${num("sorteios feitos", n(r.sorteados7))}</div></section>
+      <div id="painelValores"><div class="carregando"><div class="giro"></div></div></div>
+      <div id="painelDesejos"></div>
+      ${blocoCatalogo()}
       <p class="pequeno suave painel-rodape">Atualizado às ${new Date(r.em || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} ·
         <button class="mini" data-acao="recarregar">↻ Atualizar</button></p>`;
     alvo.onclick = (e) => { if (e.target.closest("[data-acao=recarregar]")) render(); };
+    const textos = await tentar(() => api.valoresDosGrupos());
+    const box = $("#painelValores"); if (!box) return;
+    box.innerHTML = textos && window.Sugestoes ? blocoValores(window.Sugestoes.resumoValores(textos)) : `<p class="pequeno suave">Não consegui carregar os valores.</p>`;
+    const est = await tentar(() => api.estatisticasDesejos());
+    const bd = $("#painelDesejos"); if (bd) bd.innerHTML = blocoDesejos(est);
+  }
+
+  // O que as pessoas pedem: só de quem deu permissão, somado pelo robô; só aparece o que 5 ou mais pediram.
+  function blocoDesejos(r) {
+    const n = (v) => Number(v || 0).toLocaleString("pt-BR");
+    const lista = (pares) => (pares && pares.length ? `<ol class="painel-lista">${pares.map(([k, n]) => `<li>${esc(k)} <small>${n}</small></li>`).join("")}</ol>` : `<p class="pequeno suave">Ainda nada com 5 pessoas ou mais.</p>`);
+    const cab = `<h3>O que as pessoas pedem</h3>
+      <p class="pequeno suave">Só de quem marcou a permissão no app, somado uma vez por dia. Um item ou recorte só aparece quando pelo menos ${(r && r.minimo) || 5} pessoas pediram; nenhum nome ou lista é mostrado.</p>`;
+    if (!r || !r.pessoas) return `<section class="cartao" id="desejos">${cab}<p>Ainda não há pessoas suficientes com a permissão marcada. Os números aparecem aqui quando houver.</p></section>`;
+    return `<section class="cartao" id="desejos">${cab}
+      <p><b>${n(r.pessoas)}</b> pessoas com permissão e lista · atualizado em ${new Date(r.atualizadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>
+      <div class="duas-colunas"><div><h4>Itens mais pedidos</h4>${lista(r.geral.itens)}</div><div><h4>Ideias do catálogo</h4>${lista(r.geral.categorias)}</div></div>
+      ${(r.grupos || []).map((g) => `<details><summary>${esc(g.faixa ? nomeFaixa(g.faixa) : "Idade não informada")} <small>(${g.pessoas} pessoas)</small></summary>
+        <div class="duas-colunas"><div><h4>Itens</h4>${lista(g.itens)}</div><div><h4>Ideias do catálogo</h4>${lista(g.categorias)}</div></div></details>`).join("")}
+      ${(r.porValor || []).length ? `<h4>Por valor do grupo</h4>${r.porValor.map((v) => `<details><summary>${esc(v.rotulo)} <small>(${v.pessoas} pessoas)</small></summary>${lista(v.categorias)}</details>`).join("")}` : ""}
+    </section>`;
+  }
+
+  const reais = (v) => (v == null ? "—" : "R$ " + Math.round(v).toLocaleString("pt-BR"));
+  function blocoValores(r) {
+    const num = (rotulo, valor) => `<div class="painel-num"><b>${valor}</b><span>${rotulo}</span></div>`;
+    const maxG = Math.max(1, ...r.faixas.map((f) => f.grupos));
+    return `<section class="cartao" id="valores"><h3>Valor do amigo secreto</h3>
+      <div class="painel-grade">
+        ${num("média", reais(r.media))}
+        ${num("mediana", reais(r.mediana))}
+        ${num("menor valor", reais(r.menor))}
+        ${num("maior valor", reais(r.maior))}</div>
+      <p class="pequeno suave">${r.comValor} de ${r.total} grupos informaram um valor. Quando o valor é uma faixa ("R$ 50 a 100"), conta o maior.</p>
+      <table class="painel-faixas"><thead><tr><th>Faixa</th><th>Grupos</th><th>Ideias no catálogo</th></tr></thead><tbody>
+        ${r.faixas.map((f) => `<tr><td>${f.rotulo}</td><td><span class="barra" style="--p:${Math.round((f.grupos / maxG) * 100)}%"></span>${f.grupos}</td><td>${f.produtos}</td></tr>`).join("")}
+      </tbody></table></section>`;
+  }
+
+  function blocoCatalogo() {
+    if (!window.Sugestoes) return "";
+    const NOME_FAIXA = { crianca: "criança", adolescente: "adolescente", adulto: "adulto", "60mais": "60+" };
+    const itens = [...window.Sugestoes.CATALOGO].sort((a, b) => a.preco - b.preco);
+    return `<section class="cartao" id="produtos"><h3>Produtos do catálogo (${itens.length})</h3>
+      <p class="pequeno suave">As ideias que o app sugere, do mais barato ao mais caro. Aqui os links abrem a loja sem a etiqueta de afiliado (para você conferir sem gerar clique). ✓ = produto escolhido com link próprio.</p>
+      <details><summary>Ver a lista</summary>
+      <table class="painel-produtos"><thead><tr><th>Produto</th><th>~Preço</th><th>Para</th><th>Lojas</th></tr></thead><tbody>
+        ${itens.map((i) => {
+          const ml = i.link || "https://lista.mercadolivre.com.br/" + encodeURIComponent(i.busca.replace(/\s+/g, "-"));
+          const amz = "https://www.amazon.com.br/s?k=" + encodeURIComponent(i.busca);
+          return `<tr><td>${esc(i.titulo)}</td><td>${reais(i.preco)}</td><td>${i.faixas.map((f) => NOME_FAIXA[f] || f).join(", ")}</td>
+            <td><a href="${esc(amz)}" target="_blank" rel="noopener noreferrer">Amazon</a> · <a href="${esc(ml)}" target="_blank" rel="noopener noreferrer">ML${i.link ? " ✓" : ""}</a></td></tr>`;
+        }).join("")}
+      </tbody></table></details></section>`;
   }
 
   // ---------- rodapé e demo ----------

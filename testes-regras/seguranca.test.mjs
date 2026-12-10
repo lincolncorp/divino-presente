@@ -39,6 +39,9 @@ await t("entrar depois do sorteio", assertFails(s(db("d"), "participantes", "d")
 // perfis
 await t("b salva perfil", assertSucceeds(s(db("b"), "perfis", "b").set({ desejos: "livro", oracao: "", faixa: "adulto", tamanhos: "", evitar: "" })));
 await t("b salva roupa e calçado", assertSucceeds(s(db("b"), "perfis", "b").set({ desejos: "livro", oracao: "", faixa: "adulto", roupa: "GG", calcado: "38", tamanhos: "", evitar: "" })));
+await t("b salva a permissão das estatísticas", assertSucceeds(s(db("b"), "perfis", "b").set({ desejos: "livro", oracao: "", faixa: "adulto", tamanhos: "", evitar: "", contribuir: true })));
+await t("permissão que não é sim/não", assertFails(s(db("b"), "perfis", "b").set({ desejos: "livro", oracao: "", faixa: "adulto", tamanhos: "", evitar: "", contribuir: "sim" })));
+await t("sexo não é aceito no perfil", assertFails(s(db("b"), "perfis", "b").set({ desejos: "livro", oracao: "", faixa: "adulto", tamanhos: "", evitar: "", sexo: "feminino" })));
 await t("campo estranho no perfil", assertFails(s(db("b"), "perfis", "b").set({ desejos: "x", oracao: "", faixa: "", roupa: "G", calcado: "38", tamanhos: "", evitar: "", cpf: "123" })));
 await t("a (tirou b) lê perfil de b", assertSucceeds(s(db("a"), "perfis", "b").get()));
 await t("c lê perfil de b", assertFails(s(db("c"), "perfis", "b").get()));
@@ -243,5 +246,12 @@ await t("outro grava token na Ana", assertFails(disp("bia", "ana").set({ tokens:
 await t("campo estranho nos dispositivos", assertFails(disp("ana", "ana").set({ tokens: ["t1"], admin: true })));
 await t("tokens demais", assertFails(disp("ana", "ana").set({ tokens: Array.from({ length: 11 }, (_, i) => "t" + i) })));
 await t("sem login não lê dispositivos", assertFails(env.unauthenticatedContext().firestore().collection("dispositivos").doc("ana").get()));
+// estatísticas de desejos: só o dono lê; ninguém grava pelo app (só o robô, com a conta de serviço)
+const est = (u, email, verificado = true) => env.authenticatedContext(u, { email, email_verified: verificado }).firestore().collection("estatisticas").doc("desejos");
+await env.withSecurityRulesDisabled(async (c) => { await c.firestore().collection("estatisticas").doc("desejos").set({ pessoas: 10 }); });
+await t("dono lê as estatísticas", assertSucceeds(est("dono", "lincolncorp@gmail.com").get()));
+await t("dono com e-mail não verificado não lê", assertFails(est("dono", "lincolncorp@gmail.com", false).get()));
+await t("outra pessoa não lê as estatísticas", assertFails(est("ana", "ana@x.com").get()));
+await t("nem o dono grava as estatísticas pelo app", assertFails(est("dono", "lincolncorp@gmail.com").set({ pessoas: 1 })));
 console.log(`OK: ${ok}  FALHAS: ${falhas.length}`); falhas.forEach((f) => console.log(" ✗ " + f));
 await env.cleanup(); process.exit(falhas.length ? 1 : 0);
