@@ -130,12 +130,11 @@
   const host = (typeof location !== "undefined" && location.hostname) || "";
   const SHOPEE_ATIVA = !!SHOPEE_AFILIADO || /-hml\.|^localhost$|^127\.0\.0\.1$/.test(host);
   const buscaShopee = (termos) => "https://shopee.com.br/search?keyword=" + encodeURIComponent(String(termos).trim()) + (SHOPEE_AFILIADO ? "&" + SHOPEE_AFILIADO : "");
-  // Grupo de até R$ 50: a Shopee vem primeiro (mais opções nessa faixa); acima disso, a Amazon.
-  const LIMITE_SHOPEE_PRIMEIRO = 50;
-  function comShopee(lojas, termos, teto) {
-    if (!SHOPEE_ATIVA) return lojas;
-    const s = { nome: "Shopee", url: buscaShopee(termos), afiliado: !!SHOPEE_AFILIADO };
-    return teto != null && teto <= LIMITE_SHOPEE_PRIMEIRO ? [s, ...lojas] : [...lojas, s];
+  // Ordem das lojas (pedido do dono): Shopee, Mercado Livre e, por último, Amazon.
+  const ORDEM_LOJAS = ["Shopee", "Mercado Livre", "Amazon"];
+  function comShopee(lojas, termos) {
+    const todas = SHOPEE_ATIVA ? [{ nome: "Shopee", url: buscaShopee(termos), afiliado: !!SHOPEE_AFILIADO }, ...lojas] : lojas;
+    return todas.sort((a, b) => ORDEM_LOJAS.indexOf(a.nome) - ORDEM_LOJAS.indexOf(b.nome));
   }
 
   // Termo de idade para a busca da Amazon (adulto não precisa de filtro).
@@ -184,7 +183,7 @@
       const lojas = [];
       if (AMAZON_TAG) lojas.push({ nome: "Amazon", url: buscaAmazon(item, palavrasDoDesejo, faixa, teto), afiliado: true });
       lojas.push({ nome: "Mercado Livre", url: ml, afiliado: true });
-      const todas = comShopee(lojas, item.busca, teto);
+      const todas = comShopee(lojas, item.busca);
       return { id: item.id, titulo: item.titulo, preco: item.preco, combinaComDesejo: acertos > 0, url: todas[0].url, lojas: todas };
     });
   }
@@ -223,7 +222,7 @@
     const lojas = [];
     if (AMAZON_TAG) lojas.push({ nome: "Amazon", url: "https://www.amazon.com.br/s?k=" + encodeURIComponent(termos) + "&tag=" + encodeURIComponent(AMAZON_TAG) });
     lojas.push({ nome: "Mercado Livre", url: buscaML(termos) });
-    return comShopee(lojas, termos, valorMaximo(valor));
+    return comShopee(lojas, termos);
   }
 
   // Valor do grupo em reais: "até R$ 80" -> 80; "R$ 50 a R$ 100" -> 100 (o teto); "1.000" -> 1000. Sem número: null.
