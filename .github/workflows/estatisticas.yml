@@ -1,0 +1,28 @@
+# Estatísticas anônimas dos desejos (só de quem deu permissão no app), para o painel do dono.
+# Precisa do mesmo segredo FIREBASE_SERVICE_ACCOUNT dos lembretes.
+name: Estatísticas de desejos
+on:
+  schedule:
+    - cron: "17 9 * * *"   # 06:17 em Brasília
+  workflow_dispatch:
+    inputs:
+      simular:
+        description: "Só mostrar os totais (não grava)"
+        type: boolean
+        default: false
+concurrency: estatisticas
+jobs:
+  somar:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: lembretes } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - name: Somar
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ "${{ inputs.simular }}" = "true" ]; then node estatisticas.mjs --simular; else node estatisticas.mjs; fi
