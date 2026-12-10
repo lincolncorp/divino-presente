@@ -44,7 +44,7 @@ test("nenhum link leva nome, grupo ou dados pessoais", async ({ page }) => {
     for (const n of NOMES) expect(href).not.toContain(sem(n));
     expect(href).not.toContain("saude"); // pedido de oração
     expect(href).not.toContain("chinelo-36"); // tamanho
-    expect(href).toMatch(/^https:\/\/(lista\.mercadolivre\.com\.br|mercadolivre\.com|www\.mercadolivre\.com\.br|www\.amazon\.com\.br|meli\.la)\//);
+    expect(href).toMatch(/^https:\/\/(lista\.mercadolivre\.com\.br|mercadolivre\.com|www\.mercadolivre\.com\.br|www\.amazon\.com\.br|meli\.la|shopee\.com\.br)\//);
     if (href.includes("amazon.com.br")) expect(href).toMatch(/[?&]tag=divinopresent-20$/);   // comissão da Amazon
     expect(await a.getAttribute("rel")).toContain("noreferrer");
     expect(await a.getAttribute("referrerpolicy")).toBe("no-referrer");
@@ -117,11 +117,39 @@ test("a busca do desejo não leva nome, grupo, tamanhos nem o pedido de oração
   expect(await links.count()).toBeGreaterThan(0);
   for (const a of await links.all()) {
     // Só a busca: a etiqueta de afiliado do Mercado Livre ("eberlincoln") vem depois do "?".
-    const busca = sem(decodeURIComponent(await a.getAttribute("href"))).split(/[?&]tag=|\?matt_/)[0];
+    const busca = sem(decodeURIComponent(await a.getAttribute("href"))).split(/[?&]tag=|\?matt_|&(?:utm_|af_|smtt|mmp_)/)[0];
     for (const n of NOMES) expect(busca).not.toContain(sem(n));
     expect(busca).not.toContain("saude");
     expect(busca).not.toContain("36");
     expect(await a.getAttribute("rel")).toContain("noreferrer");
     expect(await a.getAttribute("referrerpolicy")).toBe("no-referrer");
   }
+});
+
+test("Shopee: busca do desejo e das ideias; primeiro para grupos de até R$ 50, por último acima", async ({ page }) => {
+  await abrirDemo(page);
+  const r = await page.evaluate(() => {
+    const S = window.Sugestoes;
+    return {
+      ativa: S.temShopee,
+      barato: S.buscarDesejo("Caneca personalizada", { valor: "até R$ 30" }).map((l) => l.nome),
+      caro: S.buscarDesejo("Caneca personalizada", { valor: "R$ 100" }).map((l) => l.nome),
+      semValor: S.buscarDesejo("Caneca personalizada", {}).map((l) => l.nome),
+      url: S.buscarDesejo("Caneca personalizada", { valor: "R$ 30" })[0].url,
+      ideia: S.sugerir({ desejos: "caneca", faixa: "adulto", valor: "R$ 40" }, 1)[0].lojas.map((l) => l.nome),
+    };
+  });
+  expect(r.ativa).toBe(true); // em localhost e homologação, mesmo sem o código de afiliado
+  expect(r.barato).toEqual(["Shopee", "Amazon", "Mercado Livre"]);
+  expect(r.caro).toEqual(["Amazon", "Mercado Livre", "Shopee"]);
+  expect(r.semValor).toEqual(["Amazon", "Mercado Livre", "Shopee"]);
+  expect(r.url).toBe("https://shopee.com.br/search?keyword=Caneca%20personalizada");
+  expect(r.ideia[0]).toBe("Shopee");
+});
+
+test("Shopee aparece na tela com o aviso de prazo de entrega", async ({ page }) => {
+  await abrirDemo(page);
+  await revelarAVo(page);
+  await expect(page.locator(".procurar a[data-loja=Shopee]").first()).toHaveAttribute("href", /^https:\/\/shopee\.com\.br\/search\?keyword=/);
+  await expect(page.locator(".procurar .aviso-parceiro")).toContainText("Na Shopee, confira o prazo de entrega");
 });
