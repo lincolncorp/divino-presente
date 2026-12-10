@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612100300";
+  const VERSAO = "202612100400";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -973,7 +973,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
 
         <div class="bloco desejos"><h4>🎁 Gostaria de ganhar</h4>
           <p>${a.desejos ? nl(a.desejos) : `<span class="suave">Ainda não escreveu. Pergunte pelo correio secreto!</span>`}</p>
-          ${blocoProcurar(a)}</div>
+          ${blocoProcurar(a, ev)}</div>
 
         <div class="bloco dicas">
           <h4>💡 Dicas para o presente</h4>
@@ -990,16 +990,17 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
 
   // "Procurar este desejo": cada item da lista vira uma busca na loja, aberta só quando a pessoa toca.
   // O link leva só o texto daquele item; nunca o nome, o grupo, os tamanhos ou o pedido de oração.
-  function blocoProcurar(a) {
+  const avisoShopee = () => (window.Sugestoes.temShopee ? " Na Shopee, confira o prazo de entrega antes de comprar." : "");
+  function blocoProcurar(a, ev) {
     if (!window.Sugestoes || !window.Sugestoes.itensDoDesejo) return "";
     const itens = window.Sugestoes.itensDoDesejo(a.desejos);
     if (!itens.length) return "";
     return `<div class="procurar"><p class="ideias-titulo">Procurar o que foi pedido</p>
       <ul class="ideias">${itens.map((t) => `
         <li><span><b>${esc(t)}</b></span>
-          <span class="lojas">${window.Sugestoes.buscarDesejo(t, { faixa: a.faixa }).map((l) => linkLoja(l, "desejo")).join("")}</span></li>`).join("")}
+          <span class="lojas">${window.Sugestoes.buscarDesejo(t, { faixa: a.faixa, valor: ev && ev.valor }).map((l) => linkLoja(l, "desejo")).join("")}</span></li>`).join("")}
       </ul>
-      <p class="pequeno aviso-parceiro">Ao tocar, só o texto daquele item vai como busca para a loja, sem nome nem grupo. Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você.</p>
+      <p class="pequeno aviso-parceiro">Ao tocar, só o texto daquele item vai como busca para a loja, sem nome nem grupo. Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você.${avisoShopee()}</p>
     </div>`;
   }
 
@@ -1013,7 +1014,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
         <li><span><b>${esc(s.titulo)}</b><small>${s.combinaComDesejo ? "✓ combina com o pedido · " : ""}~R$ ${s.preco}</small></span>
           <span class="lojas">${s.lojas.map((l) => linkLoja(l, "ideia")).join("")}</span></li>`).join("")}
       </ul>
-      <p class="pequeno aviso-parceiro">Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você. Nenhum dado seu vai no link.${window.Sugestoes.temAmazon ? " Como Associado da Amazon, o Divino Presente ganha com compras qualificadas." : ""}</p>
+      <p class="pequeno aviso-parceiro">Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você. Nenhum dado seu vai no link.${window.Sugestoes.temAmazon ? " Como Associado da Amazon, o Divino Presente ganha com compras qualificadas." : ""}${avisoShopee()}</p>
     </div>`;
   }
 
@@ -1193,7 +1194,8 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       <section class="cartao"><h3>Cliques nas ofertas</h3>
         <p class="pequeno">Os cliques nos links de presente são contados pelas próprias lojas, no painel de afiliado de cada uma (relatório de cliques).</p>
         <a class="btn secundario" href="https://associados.amazon.com.br/home/reports" target="_blank" rel="noopener" data-cliques="amazon">Cliques na Amazon (Associados)</a>
-        <a class="btn secundario" href="https://afiliados.mercadolivre.com.br/" target="_blank" rel="noopener" data-cliques="ml">Cliques no Mercado Livre (Afiliados)</a></section>
+        <a class="btn secundario" href="https://afiliados.mercadolivre.com.br/" target="_blank" rel="noopener" data-cliques="ml">Cliques no Mercado Livre (Afiliados)</a>
+        <a class="btn secundario" href="https://affiliate.shopee.com.br/" target="_blank" rel="noopener" data-cliques="shopee">Cliques na Shopee (Afiliados)</a></section>
       <div id="painel"><div class="carregando"><div class="giro"></div></div></div>
       ${rodape()}`;
     ligarRodape();
