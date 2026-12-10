@@ -1200,6 +1200,15 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       <section class="cartao"><h3>Últimos 7 dias</h3><div class="painel-grade">
         ${num("grupos criados", n(r.criados7))}
         ${num("sorteios feitos", n(r.sorteados7))}</div></section>
+      ${r.valores ? `<section class="cartao" id="painelValores"><h3>Valor do amigo secreto</h3><div class="painel-grade">
+        ${num("média", "R$ " + n(r.valores.media))}
+        ${num("mediana", "R$ " + n(r.valores.mediana))}
+        ${num("menor", "R$ " + n(r.valores.menor))}
+        ${num("maior", "R$ " + n(r.valores.maior))}</div>
+        <ul class="painel-lista">${r.valores.faixas.map((f) => `<li><span>${f.rotulo}</span><b>${n(f.grupos)}</b></li>`).join("")}</ul>
+        <p class="pequeno suave">${n(r.valores.grupos)} grupos com valor informado${r.valores.semValor ? ` · ${n(r.valores.semValor)} sem valor` : ""}. Grupos excluídos ficam de fora.</p></section>` : ""}
+      ${window.Sugestoes ? `<section class="cartao" id="painelCatalogo"><h3>Produtos sugeridos (${window.Sugestoes.CATALOGO.length})</h3>
+        <ul class="painel-lista">${window.Sugestoes.CATALOGO.map((i) => `<li><span>${esc(i.titulo)} <small class="suave">${i.faixas.map(nomeFaixa).join(", ")}</small></span><b>R$ ${i.preco}</b>${i.link ? ` <a class="mini" href="${esc(i.link)}" target="_blank" rel="noopener">ML</a>` : " <small class=\"suave\">sem link ML</small>"}</li>`).join("")}</ul></section>` : ""}
       <p class="pequeno suave painel-rodape">Atualizado às ${new Date(r.em || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} ·
         <button class="mini" data-acao="recarregar">↻ Atualizar</button></p>`;
     alvo.onclick = (e) => { if (e.target.closest("[data-acao=recarregar]")) render(); };

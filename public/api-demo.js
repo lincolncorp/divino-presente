@@ -311,7 +311,9 @@
       const status = { aberto: 0, sorteado: 0, arquivado: 0, cancelado: 0 };
       evs.forEach((e) => { if (e.status in status) status[e.status]++; });
       return { grupos: evs.length, status,
-        criados7: evs.length, sorteados7: status.sorteado, em: Date.now() };
+        criados7: evs.length, sorteados7: status.sorteado, em: Date.now(),
+        valores: { grupos: 3, semValor: 0, media: 70, mediana: 80, menor: 50, maior: 80,
+          faixas: [["R$ 0 a 30", 0], ["R$ 31 a 50", 1], ["R$ 51 a 80", 2], ["R$ 81 a 100", 0], ["R$ 101 a 150", 0], ["acima de R$ 150", 0]].map(([rotulo, grupos]) => ({ rotulo, grupos })) } };
     },
     // lembretes simulados
     async lembretesSuportados() { return true; },

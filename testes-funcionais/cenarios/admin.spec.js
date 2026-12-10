@@ -44,3 +44,13 @@ test("depois do sorteio, o painel conta o grupo como sorteado", async ({ page })
   await expect(painel.locator(".painel-num", { hasText: "fizeram o sorteio" })).toContainText("100%");
   await expect(painel.locator(".painel-num", { hasText: "aguardando sorteio" })).toContainText("0");
 });
+
+test("painel mostra valores dos grupos e os produtos sugeridos", async ({ page }) => {
+  await abrirComoAdmin(page);
+  await page.locator("[data-painel]").click();
+  const valores = page.locator("#painelValores");
+  await expect(valores.locator(".painel-num", { hasText: "média" })).toContainText("R$ 70");
+  await expect(valores.locator(".painel-num", { hasText: "menor" })).toContainText("R$ 50");
+  await expect(valores.locator(".painel-num", { hasText: "maior" })).toContainText("R$ 80");
+  await expect(page.locator("#painelCatalogo li").first()).toContainText("R$");
+});

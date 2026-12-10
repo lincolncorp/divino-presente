@@ -18,6 +18,13 @@ import { getMessaging, getToken, deleteToken, isSupported } from "https://www.gs
 const VAPID = "BGEleFkczpt1-fuPxId2Uk8pDuFWiXLwL2mRokzRTLaNWa0r1gDt_W5h78Tszq6BvfWaLvfENSqlnNUaI3CeE9Y";
 
 const FAIXAS = ["", "crianca", "adolescente", "adulto", "60mais"];
+
+// "até R$ 80", "R$80,00", "50 reais", "R$ 1.000" -> maior número plausível (R$ 5 a 5.000)
+function valorDoGrupo(texto) {
+  const s = String(texto || "").toLowerCase();
+  const v = [...s.matchAll(/(\d+(?:[.,]\d+)?)/g)].map((m) => parseFloat(m[1].replace(/\.(?=\d{3}\b)/, "").replace(",", "."))).filter((n) => n >= 5 && n <= 5000);
+  return v.length ? Math.max(...v) : null;
+}
 const ROUPAS = ["PP", "P", "M", "G", "GG", "XG", "XGG", ...["2", "4", "6", "8", "10", "12", "14", "16"].map((n) => "Infantil " + n)];
 const DIAS_ATE_APAGAR = 30;
 // Dono do app: só esta conta vê o painel de estatísticas (as regras do Firestore conferem o mesmo e-mail).
@@ -254,7 +261,18 @@ export function criarApi(config) {
         conta(evs), st("aberto"), st("sorteado"), st("arquivado"), st("cancelado"),
         conta(query(evs, where("criadoEm", ">=", semana))), conta(query(evs, where("sorteadoEm", ">=", semana))),
       ]);
-      return { grupos, status: { aberto, sorteado, arquivado, cancelado }, criados7, sorteados7, em: Date.now() };
+      // Valores dos grupos: lê só os documentos de "eventos" (nome, valor, data), que as regras já liberam para quem está logado.
+      const evDocs = (await getDocs(evs)).docs.map((x) => x.data()).filter((x) => x.status !== "cancelado");
+      const valores = evDocs.map((x) => valorDoGrupo(x.valor)).filter((v) => v != null).sort((a, b) => a - b);
+      const soma = valores.reduce((a, b) => a + b, 0);
+      const valoresResumo = valores.length ? {
+        grupos: valores.length, semValor: evDocs.length - valores.length,
+        media: Math.round(soma / valores.length), mediana: valores[Math.floor(valores.length / 2)],
+        menor: valores[0], maior: valores[valores.length - 1],
+        faixas: [[0, 30], [31, 50], [51, 80], [81, 100], [101, 150], [151, Infinity]].map(([a, b]) => ({
+          rotulo: b === Infinity ? `acima de R$ ${a - 1}` : `R$ ${a} a ${b}`, grupos: valores.filter((v) => v >= a && v <= b).length })),
+      } : null;
+      return { grupos, status: { aberto, sorteado, arquivado, cancelado }, criados7, sorteados7, valores: valoresResumo, em: Date.now() };
     }),
 
     criarEvento: proteger(async (d) => {
