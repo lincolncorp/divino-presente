@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612101200";
+  const VERSAO = "202612101230";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -842,9 +842,6 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       </div>
       <label>🙏 Pedido de oração <small>(opcional — quem te tirar vai orar por você)</small>
         <textarea name="oracao" rows="2" maxlength="400" placeholder="ex.: pela saúde da família">${esc(ev.atual.oracao)}</textarea></label>
-      <details class="fora-estatistica"><summary>Estatísticas anônimas de presentes</summary>
-        <p class="pequeno suave">Os itens das listas entram, sem nome e somados, nas estatísticas que ajudam a escolher as ideias de presente. <a href="/privacidade#estatisticas" target="_blank" rel="noopener">Saiba mais</a></p>
-        <label class="contribuir"><input type="checkbox" name="foraEstatistica" value="sim" ${ev.atual.contribuir === false ? "checked" : ""}> <span>Não usar a minha lista</span></label></details>
       <button class="btn" type="submit">Salvar</button>
     </form>`;
 
@@ -1141,8 +1138,9 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
     if (fp) fp.onsubmit = async (e) => {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(fp));
-      // Estatísticas anônimas: entra por padrão; quem marcar "Não usar a minha lista" fica de fora (contribuir: false).
-      d.contribuir = d.foraEstatistica !== "sim"; delete d.foraEstatistica;
+      // Estatísticas anônimas: sem nada no formulário. Quem pedir por e-mail para não usar a lista
+      // fica com contribuir: false (marcado pelo dono no banco) e o app mantém o que estiver lá.
+      d.contribuir = ev.atual.contribuir !== false;
       const r = await tentar(() => api.salvarPerfil({ eventId: ev.id, ...d, como: ev.atual.id }), fp.querySelector("button"));
       if (r) {
         Object.assign(ev.atual, d); aviso(ev.atual.dependente ? `Pronto! Informações de ${ev.atual.nome} salvas.` : "Pronto! Suas informações foram salvas.");
