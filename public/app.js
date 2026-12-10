@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612101100";
+  const VERSAO = "202612101200";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -842,8 +842,9 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       </div>
       <label>🙏 Pedido de oração <small>(opcional — quem te tirar vai orar por você)</small>
         <textarea name="oracao" rows="2" maxlength="400" placeholder="ex.: pela saúde da família">${esc(ev.atual.oracao)}</textarea></label>
-      <label class="contribuir"><input type="checkbox" name="contribuir" value="sim" ${ev.atual.contribuir ? "checked" : ""}>
-        <span>Ajude a melhorar as ideias de presente: permitir que o Divino Presente use, de forma anônima e somada, os itens da minha lista e minha faixa de idade para escolher as ideias de presente que indicamos no app e nos nossos canais (o app não vende: leva às lojas parceiras). <a href="/privacidade#estatisticas" target="_blank" rel="noopener">Saiba mais</a></span></label>
+      <details class="fora-estatistica"><summary>Estatísticas anônimas de presentes</summary>
+        <p class="pequeno suave">Os itens das listas entram, sem nome e somados, nas estatísticas que ajudam a escolher as ideias de presente. <a href="/privacidade#estatisticas" target="_blank" rel="noopener">Saiba mais</a></p>
+        <label class="contribuir"><input type="checkbox" name="foraEstatistica" value="sim" ${ev.atual.contribuir === false ? "checked" : ""}> <span>Não usar a minha lista</span></label></details>
       <button class="btn" type="submit">Salvar</button>
     </form>`;
 
@@ -1140,7 +1141,8 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
     if (fp) fp.onsubmit = async (e) => {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(fp));
-      d.contribuir = d.contribuir === "sim"; // caixinha desmarcada não aparece no formulário
+      // Estatísticas anônimas: entra por padrão; quem marcar "Não usar a minha lista" fica de fora (contribuir: false).
+      d.contribuir = d.foraEstatistica !== "sim"; delete d.foraEstatistica;
       const r = await tentar(() => api.salvarPerfil({ eventId: ev.id, ...d, como: ev.atual.id }), fp.querySelector("button"));
       if (r) {
         Object.assign(ev.atual, d); aviso(ev.atual.dependente ? `Pronto! Informações de ${ev.atual.nome} salvas.` : "Pronto! Suas informações foram salvas.");
@@ -1233,10 +1235,10 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
   // O que as pessoas pedem: só de quem deu permissão, somado pelo robô; só aparece o que 5 ou mais pediram.
   function blocoDesejos(r) {
     const n = (v) => Number(v || 0).toLocaleString("pt-BR");
-    const lista = (pares) => (pares && pares.length ? `<ol class="painel-lista">${pares.map(([k, n]) => `<li>${esc(k)} <small>${n}</small></li>`).join("")}</ol>` : `<p class="pequeno suave">Ainda nada com 5 pessoas ou mais.</p>`);
+    const lista = (pares) => (pares && pares.length ? `<ol class="painel-lista">${pares.map((x) => (Array.isArray(x) ? { nome: x[0], n: x[1] } : x)).map((x) => `<li>${esc(x.nome)} <small>${x.n}</small></li>`).join("")}</ol>` : `<p class="pequeno suave">Ainda nada com 5 pessoas ou mais.</p>`);
     const cab = `<h3>O que as pessoas pedem</h3>
-      <p class="pequeno suave">Só de quem marcou a permissão no app, somado uma vez por dia. Um item ou recorte só aparece quando pelo menos ${(r && r.minimo) || 5} pessoas pediram; nenhum nome ou lista é mostrado.</p>`;
-    if (!r || !r.pessoas) return `<section class="cartao" id="desejos">${cab}<p>Ainda não há pessoas suficientes com a permissão marcada. Os números aparecem aqui quando houver.</p></section>`;
+      <p class="pequeno suave">Listas de todos os grupos (menos de quem pediu para não usar), somadas uma vez por dia. Um item ou recorte só aparece quando pelo menos ${(r && r.minimo) || 5} pessoas pediram; nenhum nome ou lista é mostrado.</p>`;
+    if (!r || !r.pessoas) return `<section class="cartao" id="desejos">${cab}<p>Ainda sem dados: os números aparecem aqui depois da próxima soma do robô.</p></section>`;
     return `<section class="cartao" id="desejos">${cab}
       <p><b>${n(r.pessoas)}</b> pessoas com permissão e lista · atualizado em ${new Date(r.atualizadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>
       <div class="duas-colunas"><div><h4>Itens mais pedidos</h4>${lista(r.geral.itens)}</div><div><h4>Ideias do catálogo</h4>${lista(r.geral.categorias)}</div></div>
