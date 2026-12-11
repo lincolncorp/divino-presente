@@ -505,3 +505,5 @@ main > .btn.grande, main > .btn:not(.secundario) { background: var(--acento); co
 .painel-lista small { color: var(--suave); margin-left: 4px; }
 #desejos details { margin-top: 8px; }
 #desejos details summary { cursor: pointer; font-weight: var(--fw-bold); color: var(--ameixa); }
+.passos-lembrete { margin: 4px 0 12px; padding-left: 20px; }
+.passos-lembrete li { margin: 4px 0; }

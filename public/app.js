@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612110100";
+  const VERSAO = "202612110115";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -304,7 +304,15 @@
       ? `<p><b>✓ Lembretes ligados neste celular.</b></p><p class="pequeno">De manhã, um convite para orar por quem você tirou; mais perto da data, um lembrete do presente. No máximo um aviso por dia, e nunca com o nome do seu amigo.</p>
          <button class="mini" data-acao="desligarLembretes">Desligar lembretes</button>`
       : st === "bloqueado"
-        ? `<p class="pequeno">As notificações estão bloqueadas neste navegador. Para receber os lembretes, libere as notificações do site nas configurações do navegador e volte aqui.</p>`
+        ? `<p class="pequeno"><b>As notificações estão bloqueadas neste celular.</b> Para receber os lembretes:</p>
+           <ol class="pequeno passos-lembrete">${/SamsungBrowser/i.test(navigator.userAgent)
+             ? `<li>No Samsung Internet, toque em <b>☰ → Configurações → Sites e downloads → Notificações</b> e permita <b>divino-presente.web.app</b>.</li>
+                <li>Nas <b>Configurações do celular → Aplicativos → Samsung Internet → Notificações</b>, deixe ligado.</li>`
+             : `<li>Toque no <b>cadeado 🔒</b> ao lado do endereço do site → <b>Permissões</b> (ou Configurações do site) → <b>Notificações → Permitir</b>.</li>
+                <li>Nas <b>Configurações do celular → Aplicativos</b>, abra o seu navegador → <b>Notificações</b> e deixe ligado.</li>`}
+             <li>Volte aqui e toque em <b>Tentar de novo</b>.</li></ol>
+           <p class="pequeno">Mais fácil: o app do Divino Presente na Play Store já pede a permissão do jeito certo.</p>
+           <button class="btn" data-acao="ligarLembretes">Tentar de novo</button>`
         : st === "sem-suporte"
           ? `<p class="pequeno">Este navegador não recebe lembretes. No iPhone, toque em <b>Compartilhar → Adicionar à Tela de Início</b> e abra pelo ícone.</p>`
           : `<p class="pequeno">Receba um convite de manhã para <b>orar pelo pedido</b> de quem você tirou e, mais perto da data, um lembrete para <b>comprar o presente</b>. No máximo um aviso por dia, e nunca com o nome do seu amigo.</p>
@@ -1095,7 +1103,9 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       }
       if (a === "revelar") tentar(() => mostrarAmigo(ev), b);
       if (a === "ligarLembretes") {
-        if (await tentar(() => api.ativarLembretes(), b)) { aviso("Pronto! Você vai receber os lembretes."); const c = $("#lembretes"); if (c) c.outerHTML = cartaoLembretes(); }
+        const ok = await tentar(() => api.ativarLembretes(), b);
+        if (ok) aviso("Pronto! Você vai receber os lembretes.");
+        const c = $("#lembretes"); if (c) c.outerHTML = cartaoLembretes(); // ok ou bloqueado: mostra o passo a passo
         return;
       }
       if (a === "desligarLembretes") {
