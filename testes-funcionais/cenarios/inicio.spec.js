@@ -70,6 +70,21 @@ test("lembretes: liga e desliga pelo cartão 🔔, explicando que não mostra o 
   await expect(page.locator("#lembretes").getByRole("button", { name: "Ligar lembretes" })).toBeVisible();
 });
 
+test("lembretes bloqueados no celular: mensagem em português, passo a passo e 'Tentar de novo'", async ({ page }) => {
+  await abrirDemo(page, "&bloquear-notificacoes#/e/demo1");
+  await page.locator("#lembretes").getByRole("button", { name: "Ligar lembretes" }).click();
+  await expect(page.getByText("As notificações estão bloqueadas neste celular. Veja logo abaixo como liberar.")).toBeVisible();
+  const c = page.locator("#lembretes");
+  await expect(c).toContainText("Notificações");
+  await expect(c).toContainText("Configurações do celular");
+  await expect(c).not.toContainText(/messaging|permission/i);
+  await expect(c.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
+  // liberou: abre sem a simulação e tenta de novo
+  await page.goto("/?demo#/e/demo1");
+  await page.locator("#lembretes").getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(page.locator("#lembretes")).toContainText("Lembretes ligados");
+});
+
 test("aviso 'Baixe o app': dá para fechar e continuar no site; não aparece dentro do app", async ({ page }) => {
   await abrirDemo(page);
   await page.goto("/?demo&banner=1#/e/demo1");
