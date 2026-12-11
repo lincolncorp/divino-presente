@@ -192,16 +192,32 @@
    * Separa a lista de desejos em itens para o botão "Procurar": uma linha, vírgula ou ponto e vírgula por item.
    * Tira marcadores ("- ", "1)") e começos como "gostaria de ganhar um".
    */
+  const URL_RE = /https?:\/\/[^\s<>"']+/gi;
+  const PRECO_RE = /r\$\s*\d|\d+\s*(?:reais|conto)\b/i;
+  const SO_COR_RE = /^(?:(?:na |de |cor )?(?:cor )?)?(?:dourad[oa]s?|prata|pratead[oa]s?|rose|preto|preta|branco|branca|azul|vermelh[oa]|verde|rosa|lilas|roxo|roxa|amarel[oa]|bege|cinza|nude|marrom|colorid[oa]s?|qualquer cor)$/;
+
+  /** Links que a pessoa colou na lista (só http/https), para abrir como estão. */
+  function linksDoDesejo(desejos, maximo = 3) {
+    const vistos = new Set();
+    return (String(desejos || "").match(URL_RE) || [])
+      .map((u) => u.replace(/[.,;:!?)\]]+$/, ""))
+      .filter((u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) && !vistos.has(u) && vistos.add(u); } catch (_) { return false; } })
+      .slice(0, maximo)
+      .map((u) => ({ url: u, site: new URL(u).hostname.replace(/^www\./, "") }));
+  }
+
   function itensDoDesejo(desejos, maximo = 6) {
     const vistos = new Set();
     // "Manta para o sofá, cor clara": o pedaço depois da vírgula que só qualifica o anterior fica junto.
     const QUALIFICA = /^(?:cor|cores|tamanho|tam\b|n[ºo°]|numero|número|de prefer|prefer|pode ser|modelo|marca|sem\b|com\b|tipo|estilo|que\b|mas\b)/i;
     const partes = [];
-    for (const linha of String(desejos || "").split(/\n|;|•/))
-      linha.split(",").forEach((t, i) => (i > 0 && QUALIFICA.test(t.trim()) ? (partes[partes.length - 1] += "," + t) : partes.push(t)));
+    // Links que a pessoa colou não viram busca (vão em linksDoDesejo); vírgula de número ("R$ 20,00") não separa.
+    for (const linha of String(desejos || "").replace(URL_RE, " ").split(/\n|;|•/))
+      linha.split(/,(?!\d)/).forEach((t, i) => (i > 0 && QUALIFICA.test(t.trim()) ? (partes[partes.length - 1] += "," + t) : partes.push(t)));
     return partes
       .map((t) => t.trim()
         .replace(/^\s*(?:[-*–•·]|\d+\s*[.)-])\s*/, "")
+        .replace(/^(?:primeiro|segundo|terceiro|quarto|quinto|op[çc][ãa]o\s*\d*|item\s*\d*|link|\d+\s*[ºo°])\s*[:\-]\s*/i, "")
         .replace(/^(?:e|ou)\s+/i, "")
         .replace(/^(?:eu\s+)?(?:gostaria|queria|quero|adoraria)\s+(?:de\s+)?(?:ganhar\s+)?/i, "")
         .replace(/^(?:um|uma|uns|umas)\s+/i, "")
@@ -209,7 +225,9 @@
         .replace(/\s+/g, " ")
         .trim())
       .map((t) => (t.length > 60 ? t.slice(0, 60).replace(/\s+\S*$/, "") : t))
-      .filter((t) => t.length >= 3 && /[a-zà-ú]/i.test(t) && !vistos.has(sem(t)) && vistos.add(sem(t)))
+      .filter((t) => t.length >= 3 && /[a-zà-ú]/i.test(t))
+      .filter((t) => !PRECO_RE.test(t) && !SO_COR_RE.test(sem(t))) // "cada um custa R$ 20", "dourado": comentário, não produto
+      .filter((t) => !vistos.has(sem(t)) && vistos.add(sem(t)))
       .slice(0, maximo);
   }
 
@@ -269,5 +287,5 @@
       .replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ");
   }
 
-  window.Sugestoes = { sugerir, itensDoDesejo, buscarDesejo, valorEmReais, resumoValores, faixaDoValor, categoriasDoTexto, termoDoItem, CATALOGO, temAmazon: !!AMAZON_TAG, temShopee: SHOPEE_ATIVA };
+  window.Sugestoes = { sugerir, itensDoDesejo, linksDoDesejo, buscarDesejo, valorEmReais, resumoValores, faixaDoValor, categoriasDoTexto, termoDoItem, CATALOGO, temAmazon: !!AMAZON_TAG, temShopee: SHOPEE_ATIVA };
 })();

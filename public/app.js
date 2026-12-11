@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612101400";
+  const VERSAO = "202612110100";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -992,9 +992,12 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
   function blocoProcurar(a, ev) {
     if (!window.Sugestoes || !window.Sugestoes.itensDoDesejo) return "";
     const itens = window.Sugestoes.itensDoDesejo(a.desejos);
-    if (!itens.length) return "";
+    const links = window.Sugestoes.linksDoDesejo ? window.Sugestoes.linksDoDesejo(a.desejos) : [];
+    if (!itens.length && !links.length) return "";
     return `<div class="procurar"><p class="ideias-titulo">Procurar o que foi pedido</p>
-      <ul class="ideias">${itens.map((t) => `
+      <ul class="ideias">${links.map((l) => `
+        <li><span><b>Link deixado na lista</b><small>${esc(l.site)}</small></span>
+          <span class="lojas"><a class="btn secundario pequeno-btn" data-loja="link-da-pessoa" data-origem="desejo" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer" href="${esc(l.url)}">Abrir link</a></span></li>`).join("")}${itens.map((t) => `
         <li><span><b>${esc(t)}</b></span>
           <span class="lojas">${window.Sugestoes.buscarDesejo(t, { faixa: a.faixa, valor: ev && ev.valor }).map((l) => linkLoja(l, "desejo")).join("")}</span></li>`).join("")}
       </ul>

@@ -457,6 +457,11 @@ main > .btn.grande, main > .btn:not(.secundario) { background: var(--acento); co
 .aviso-app h3 { font-size: 24px; margin-bottom: 4px; }
 .ideias li { flex-wrap: wrap; }
 .lojas { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Texto do item em cima (quebra links e palavras longas, nunca fica por baixo dos botões) e as lojas lado a lado embaixo. */
+.ideias li > span:first-child { min-width: 0; flex: 1 1 100%; overflow-wrap: anywhere; }
+.ideias li .lojas { flex-direction: row; flex: 1 1 100%; gap: 6px; }
+.ideias li .lojas .btn.pequeno-btn { flex: 1 1 0; padding: 0 8px; }
+.bloco.desejos p { overflow-wrap: anywhere; }
 
 /* Já cadastrados / nomes repetidos */
 .ja-cadastrado{background:rgba(94,154,110,.12);border:1px solid rgba(94,154,110,.45);border-radius:16px;padding:12px 14px;margin:8px 0 12px}
