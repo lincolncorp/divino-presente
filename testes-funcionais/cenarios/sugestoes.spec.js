@@ -40,8 +40,10 @@ test("nenhum link leva nome, grupo ou dados pessoais", async ({ page }) => {
   expect(await links.count()).toBeGreaterThan(0);
   for (const a of await links.all()) {
     const href = sem(decodeURIComponent(await a.getAttribute("href")));
-    for (const n of NOMES) expect(href).not.toContain(sem(n).replace(/\s+/g, "-"));
-    for (const n of NOMES) expect(href).not.toContain(sem(n));
+    // o código de afiliado do Mercado Livre (matt_word=eberlincoln) é do dono do app, não de quem usa: fica fora da checagem
+    const busca = href.replace(/[?&]matt_word=eberlincoln/, "");
+    for (const n of NOMES) expect(busca).not.toContain(sem(n).replace(/\s+/g, "-"));
+    for (const n of NOMES) expect(busca).not.toContain(sem(n));
     expect(href).not.toContain("saude"); // pedido de oração
     expect(href).not.toContain("chinelo-36"); // tamanho
     expect(href).toMatch(/^https:\/\/(lista\.mercadolivre\.com\.br|mercadolivre\.com|www\.mercadolivre\.com\.br|www\.amazon\.com\.br|meli\.la|shopee\.com\.br)\//);
