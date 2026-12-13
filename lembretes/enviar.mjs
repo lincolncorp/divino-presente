@@ -38,7 +38,7 @@ for (const ev of eventos.docs) {
       temDesejos = !!(pf.exists && (pf.data().desejos || "").trim());
     }
     const g = {
-      id: ev.id, nome: e.nome, status: e.status, dataRevelacao: e.dataRevelacao, temDesejos,
+      id: ev.id, nome: e.nome, status: e.status, dataRevelacao: e.dataRevelacao, temDesejos, organizador: e.organizadorUid === p.id,
       comprou: comprou.has(p.id) && deps.every((x) => comprou.has(x)),  // falta comprar o meu ou o de alguma criança?
     };
     porPessoa.set(p.id, [...(porPessoa.get(p.id) || []), g]);
