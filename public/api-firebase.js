@@ -309,6 +309,10 @@ export function criarApi(config) {
       try { localStorage.removeItem("dp-lembretes-bloqueado"); } catch {}
       const perm = await Notification.requestPermission();
       if (perm !== "granted") throw bloqueou();
+      // Samsung Internet: a resposta chega "granted" antes de Notification.permission mudar. Se o Firebase lê
+      // "default" ali, pede de novo fora do toque e o navegador nega (messaging/permission-blocked). Espera assentar.
+      for (let i = 0; i < 20 && Notification.permission !== "granted"; i++) await new Promise((r) => setTimeout(r, 100));
+      if (Notification.permission === "denied") throw bloqueou();
       const reg = await navigator.serviceWorker.register("sw.js");
       await navigator.serviceWorker.ready;
       let token;

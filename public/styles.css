@@ -460,7 +460,7 @@ main > .btn.grande, main > .btn:not(.secundario) { background: var(--acento); co
 /* Texto do item em cima (quebra links e palavras longas, nunca fica por baixo dos botões) e as lojas lado a lado embaixo. */
 .ideias li > span:first-child { min-width: 0; flex: 1 1 100%; overflow-wrap: anywhere; }
 .ideias li .lojas { flex-direction: row; flex: 1 1 100%; gap: 6px; }
-.ideias li .lojas .btn.pequeno-btn { flex: 1 1 0; padding: 0 8px; }
+.ideias li .lojas .btn.pequeno-btn { flex: 1 1 0; padding: 0 8px; min-height: 44px; }
 .bloco.desejos p { overflow-wrap: anywhere; }
 
 /* Já cadastrados / nomes repetidos */
@@ -507,3 +507,4 @@ main > .btn.grande, main > .btn:not(.secundario) { background: var(--acento); co
 #desejos details summary { cursor: pointer; font-weight: var(--fw-bold); color: var(--ameixa); }
 .passos-lembrete { margin: 4px 0 12px; padding-left: 20px; }
 .passos-lembrete li { margin: 4px 0; }
+.prazo-entrega { margin: 6px 0 10px; padding: 8px 10px; border-radius: 10px; background: var(--neutro-100, #f3efe6); font-size: var(--fs-14); }

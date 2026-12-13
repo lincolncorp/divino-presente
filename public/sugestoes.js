@@ -44,22 +44,22 @@
     { id: "bolsa", titulo: "Kit 3 necessaires", palavras: ["bolsa", "necessaire", "nécessaire", "viagem"], faixas: ["adolescente", "adulto", "60mais"], preco: 28, busca: "necessaire feminina", link: "https://meli.la/1pwmLCG" },
     // Ampliação de 09/12/2026: categorias mais procuradas no Natal. Sem link fixo: abrem a busca da loja com a etiqueta de afiliado.
     { id: "perfumem", titulo: "Perfume masculino", palavras: ["perfume masculino", "colônia masculina", "deo colônia", "malbec", "kaiak", "essencial"], faixas: ["adolescente", "adulto", "60mais"], preco: 120, busca: "perfume masculino presente", link: "" },
-    { id: "perfumef", titulo: "Perfume feminino", palavras: ["perfume feminino", "floratta", "lily", "egeo", "deo parfum"], faixas: ["adolescente", "adulto", "60mais"], preco: 120, busca: "perfume feminino presente", link: "" },
+    { id: "perfumef", titulo: "Perfume Floratta Red 75 ml (O Boticário)", palavras: ["perfume feminino", "floratta", "lily", "egeo", "deo parfum"], faixas: ["adolescente", "adulto", "60mais"], preco: 120, busca: "perfume feminino presente", link: "https://meli.la/2X3spUH" },
     { id: "kitbanho", titulo: "Kit de banho com sabonetes e hidratante", palavras: ["sabonete", "banho", "kit banho", "hidratante corporal", "loção"], faixas: ["adolescente", "adulto", "60mais"], preco: 60, busca: "kit presente banho sabonete hidratante", link: "" },
     { id: "barba", titulo: "Kit para barba", palavras: ["barba", "barbeador", "óleo de barba", "balm", "aparador"], faixas: ["adolescente", "adulto", "60mais"], preco: 70, busca: "kit barba presente", link: "" },
-    { id: "maquiagem", titulo: "Paleta de maquiagem", palavras: ["maquiagem", "batom", "sombra", "paleta", "rímel", "make"], faixas: ["adolescente", "adulto"], preco: 55, busca: "kit maquiagem presente", link: "" },
+    { id: "maquiagem", titulo: "Paleta de sombras Ruby Rose (20 cores)", palavras: ["maquiagem", "batom", "sombra", "paleta", "rímel", "make"], faixas: ["adolescente", "adulto"], preco: 55, busca: "kit maquiagem presente", link: "https://meli.la/2VKrDRP" },
     { id: "esmalte", titulo: "Kit de esmaltes", palavras: ["esmalte", "unha", "unhas", "manicure"], faixas: ["crianca", "adolescente", "adulto"], preco: 40, busca: "kit esmaltes presente", link: "" },
     { id: "cabelo", titulo: "Kit de cuidados para o cabelo", palavras: ["shampoo", "cabelo", "máscara capilar", "condicionador", "creme de cabelo"], faixas: ["adolescente", "adulto", "60mais"], preco: 70, busca: "kit tratamento capilar presente", link: "" },
     { id: "secador", titulo: "Escova secadora de cabelo", palavras: ["secador", "escova secadora", "chapinha", "prancha", "babyliss", "modelador"], faixas: ["adolescente", "adulto"], preco: 150, busca: "escova secadora cabelo", link: "" },
     { id: "relogio", titulo: "Relógio de pulso", palavras: ["relógio", "relogio"], faixas: ["adolescente", "adulto", "60mais"], preco: 90, busca: "relogio de pulso presente", link: "" },
     { id: "smartwatch", titulo: "Smartwatch", palavras: ["smartwatch", "relógio inteligente", "smartband", "pulseira inteligente"], faixas: ["adolescente", "adulto"], preco: 150, busca: "smartwatch", link: "" },
-    { id: "bijuteria", titulo: "Colar ou brinco delicado", palavras: ["colar", "brinco", "brincos", "pulseira", "anel", "bijuteria", "joia", "semijoia"], faixas: ["adolescente", "adulto", "60mais"], preco: 50, busca: "colar feminino presente", link: "" },
+    { id: "bijuteria", titulo: "Conjunto colar e brinco ponto de luz (aço inox)", palavras: ["colar", "brinco", "brincos", "pulseira", "anel", "bijuteria", "joia", "semijoia"], faixas: ["adolescente", "adulto", "60mais"], preco: 30, busca: "colar feminino presente", link: "https://meli.la/1ZjUdru" },
     { id: "oculos", titulo: "Óculos de sol", palavras: ["óculos", "oculos", "óculos de sol"], faixas: ["adolescente", "adulto"], preco: 70, busca: "oculos de sol", link: "" },
     { id: "bone", titulo: "Boné", palavras: ["boné", "bone", "chapéu"], faixas: ["crianca", "adolescente", "adulto"], preco: 50, busca: "bone aba curva", link: "" },
     { id: "mochila", titulo: "Mochila", palavras: ["mochila", "bolsa escolar", "notebook"], faixas: ["crianca", "adolescente", "adulto"], preco: 100, busca: "mochila", link: "" },
     { id: "bolsaf", titulo: "Bolsa feminina", palavras: ["bolsa feminina", "bolsa transversal", "bolsa de ombro", "bolsinha"], faixas: ["adolescente", "adulto", "60mais"], preco: 80, busca: "bolsa feminina transversal", link: "" },
     { id: "tenis", titulo: "Tênis", palavras: ["tênis", "tenis", "sapatênis"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 150, busca: "tenis", link: "" },
-    { id: "chinelobr", titulo: "Chinelo de dedo", palavras: ["chinelo", "havaianas", "sandália", "rasteirinha"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 40, busca: "chinelo havaianas", link: "" },
+    { id: "chinelobr", titulo: "Chinelo Havaianas Top", palavras: ["chinelo", "havaianas", "sandália", "rasteirinha"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 38, busca: "chinelo havaianas", link: "https://meli.la/2af4CS4" },
     { id: "meias", titulo: "Kit de meias", palavras: ["meia", "meias"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 35, busca: "kit meias", link: "" },
     { id: "pijama", titulo: "Pijama", palavras: ["pijama", "camisola", "roupa de dormir"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 70, busca: "pijama", link: "" },
     { id: "camiseta", titulo: "Camiseta básica de algodão", palavras: ["camiseta", "blusa", "t-shirt", "blusinha"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 45, busca: "camiseta algodao", link: "" },
@@ -112,6 +112,18 @@
     { id: "patins", titulo: "Patins ou skate", palavras: ["patins", "skate", "patinete"], faixas: ["crianca", "adolescente"], preco: 180, busca: "patins infantil", link: "" },
     { id: "mochilainf", titulo: "Mochila infantil", palavras: ["mochila infantil", "lancheira", "estojo", "material escolar"], faixas: ["crianca"], preco: 80, busca: "mochila infantil", link: "" },
     { id: "pet", titulo: "Presente para o pet", palavras: ["cachorro", "gato", "pet", "ração", "coleira"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 50, busca: "brinquedo para cachorro", link: "" },
+    // Dez/2026: itens que muita gente pede e o catálogo não cobria (até R$ 30 tinha só 4 ideias para 104 grupos).
+    { id: "gloss", titulo: "Kit 3 gloss labial Max Love", palavras: ["gloss", "batom", "lip", "lábio", "labial", "boca"], faixas: ["adolescente", "adulto"], preco: 27, busca: "kit gloss labial", link: "https://meli.la/1kxwRvZ" },
+    { id: "bombom", titulo: "Caixa de bombons Lacta Favoritos", palavras: ["chocolate", "bombom", "bis", "kit kat", "lacta", "ferrero", "doce"], faixas: ["crianca", "adolescente", "adulto", "60mais"], preco: 22, busca: "caixa de bombom", link: "https://meli.la/1bdKDFx" },
+    { id: "pulseira", titulo: "Pulseira Nossa Senhora Aparecida (aço inox)", palavras: ["pulseira", "berloque", "bracelete", "pingente"], faixas: ["adolescente", "adulto", "60mais"], preco: 25, busca: "pulseira feminina pingente", link: "https://meli.la/1wWe1UR" },
+    { id: "hidratante", titulo: "Hidratante corporal perfumado", palavras: ["hidratante", "creme", "loção", "locao"], faixas: ["adolescente", "adulto", "60mais"], preco: 25, busca: "hidratante corporal perfumado", link: "" },
+    { id: "squeeze", titulo: "Garrafinha de água com frase", palavras: ["garrafinha", "squeeze", "garrafa de água", "garrafa agua"], faixas: ["crianca", "adolescente", "adulto"], preco: 25, busca: "garrafa squeeze frase motivacional", link: "" },
+    { id: "carregador", titulo: "Carregador turbo com cabo", palavras: ["carregador", "cabo", "fonte", "cabo usb"], faixas: ["adolescente", "adulto", "60mais"], preco: 30, busca: "carregador celular turbo cabo", link: "" },
+    { id: "rasteirinha", titulo: "Rasteirinha Moleca", palavras: ["sandália", "sandalia", "rasteirinha", "rasteira", "papete"], faixas: ["adolescente", "adulto", "60mais"], preco: 45, busca: "sandalia rasteirinha feminina", link: "https://meli.la/2JojRvs" },
+    { id: "colonia", titulo: "Deo colônia Ciclo Hello! 50 ml", palavras: ["perfume", "colônia", "colonia", "deo colônia", "cheirinho"], faixas: ["adolescente", "adulto", "60mais"], preco: 48, busca: "deo colonia feminina", link: "https://meli.la/1h4ohNy" },
+    { id: "kitperfumef", titulo: "Kit Cuide-se Bem Deleite, 3 itens (O Boticário)", palavras: ["perfume", "kit perfume", "kit presente", "hidratante"], faixas: ["adolescente", "adulto", "60mais"], preco: 99, busca: "kit presente perfume hidratante feminino", link: "https://meli.la/1Rq9H6B" },
+    { id: "kitperfumem", titulo: "Kit Malbec Magnetic, 2 itens (O Boticário)", palavras: ["perfume masculino", "kit masculino", "desodorante"], faixas: ["adolescente", "adulto", "60mais"], preco: 70, busca: "kit presente masculino perfume desodorante", link: "https://meli.la/2oKVcqK" },
+    { id: "headphone", titulo: "Headphone bluetooth", palavras: ["headphone", "fone de ouvido", "fone grande"], faixas: ["adolescente", "adulto"], preco: 95, busca: "headphone bluetooth", link: "" },
     { id: "violao", titulo: "Acessório para violão", palavras: ["violão", "violao", "guitarra", "palheta", "capotraste", "ukulele", "teclado musical"], faixas: ["adolescente", "adulto"], preco: 60, busca: "kit acessorios violao", link: "" },
   ];
 
@@ -287,5 +299,27 @@
       .replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ");
   }
 
-  window.Sugestoes = { sugerir, itensDoDesejo, linksDoDesejo, buscarDesejo, valorEmReais, resumoValores, faixaDoValor, categoriasDoTexto, termoDoItem, CATALOGO, temAmazon: !!AMAZON_TAG, temShopee: SHOPEE_ATIVA };
+  // Os mais pedidos no app (somas anônimas do painel, dez/2026, mínimo de 5 pessoas por item), do mais ao menos pedido.
+  const POPULARES = ["chinelobr", "perfume", "rasteirinha", "colonia", "chocolate", "maquiagem", "camisa", "bombom", "bijuteria",
+    "skincare", "pulseira", "gloss", "chinelo", "camiseta", "bolsa", "kitperfumef", "kitperfumem", "devocional", "bermuda",
+    "hidratante", "lingerie", "caneca", "garrafa", "cha", "livroinfantil", "meias", "bolsaf", "cabelo", "oculos", "pijama"];
+  /** Antes do sorteio: os presentes mais pedidos que cabem no valor do grupo (sem nada de ninguém, só o valor). */
+  function ideiasDaFaixa(valor, n = 4) {
+    const v = valorEmReais(valor);
+    if (v == null || v < 10) return [];
+    const minimo = Math.min(v * 0.5, v - 15);
+    const pop = POPULARES.map((id) => CATALOGO.find((i) => i.id === id)).filter((i) => i && i.preco <= v);
+    // primeiro os que aproveitam o valor; se faltar (grupo de valor alto), completa com os outros mais pedidos
+    const perto = pop.filter((i) => i.preco >= minimo);
+    return [...perto, ...pop.filter((i) => !perto.includes(i))]
+      .slice(0, n)
+      .map((item) => {
+        const ml = item.link || buscaML(item.busca);
+        const lojas = [{ nome: "Mercado Livre", url: ml, afiliado: true }];
+        if (AMAZON_TAG) lojas.push({ nome: "Amazon", url: buscaAmazon(item, [], "", v), afiliado: true });
+        return { id: item.id, titulo: item.titulo, preco: item.preco, lojas: comShopee(lojas, item.busca) };
+      });
+  }
+
+  window.Sugestoes = { sugerir, ideiasDaFaixa, itensDoDesejo, linksDoDesejo, buscarDesejo, valorEmReais, resumoValores, faixaDoValor, categoriasDoTexto, termoDoItem, CATALOGO, temAmazon: !!AMAZON_TAG, temShopee: SHOPEE_ATIVA };
 })();
