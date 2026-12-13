@@ -15,7 +15,10 @@
  */
 package br.com.lincolncorp.divinopresente;
 
+import android.Manifest;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -24,7 +27,35 @@ import android.os.Bundle;
 
 public class LauncherActivity
         extends com.google.androidbrowserhelper.trusted.LauncherActivity {
-    
+
+    // Android 13+: na primeira abertura o app pede a permissão de notificação (os lembretes do site
+    // dependem dela, porque o app assume as notificações de divino-presente.web.app). Abre o site depois da resposta.
+    private static final int PEDIDO_NOTIFICACAO = 4711;
+    private boolean esperandoPermissao = false;
+
+    @Override
+    protected boolean shouldLaunchImmediately() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            SharedPreferences p = getSharedPreferences("divino", MODE_PRIVATE);
+            if (!p.getBoolean("pediu-notificacao", false)) {
+                p.edit().putBoolean("pediu-notificacao", true).apply();
+                esperandoPermissao = true;
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PEDIDO_NOTIFICACAO && esperandoPermissao) {
+            esperandoPermissao = false;
+            launchTwa();
+        }
+    }
+
 
     
 
@@ -39,6 +70,9 @@ public class LauncherActivity
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
         } else {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
+        if (esperandoPermissao && Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, PEDIDO_NOTIFICACAO);
         }
     }
 
