@@ -332,8 +332,13 @@
     },
     // lembretes simulados
     async lembretesSuportados() { return true; },
-    lembretesEstado() { try { return localStorage.getItem("dp-lembretes-demo") === "sim" ? "ativo" : "inativo"; } catch { return "inativo"; } },
-    async ativarLembretes() { await espera(); try { localStorage.setItem("dp-lembretes-demo", "sim"); } catch {} return { ok: true }; },
+    lembretesEstado() { try { const v = localStorage.getItem("dp-lembretes-demo"); return v === "sim" ? "ativo" : v === "bloqueado" ? "bloqueado" : "inativo"; } catch { return "inativo"; } },
+    async ativarLembretes() {
+      await espera();
+      // ?bloquear-notificacoes simula o celular que nega a permissão (Samsung Internet com notificações desligadas).
+      if (/[?&]bloquear-notificacoes/.test(location.search)) { try { localStorage.setItem("dp-lembretes-demo", "bloqueado"); } catch {} throw new Error("As notificações estão bloqueadas neste celular. Veja logo abaixo como liberar."); }
+      try { localStorage.setItem("dp-lembretes-demo", "sim"); } catch {} return { ok: true };
+    },
     async desativarLembretes() { await espera(); try { localStorage.removeItem("dp-lembretes-demo"); } catch {} return { ok: true }; },
   };
   for (const [nome, f] of Object.entries(acoes)) {

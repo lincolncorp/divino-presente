@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612101230";
+  const VERSAO = "202612130110";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -304,7 +304,15 @@
       ? `<p><b>✓ Lembretes ligados neste celular.</b></p><p class="pequeno">De manhã, um convite para orar por quem você tirou; mais perto da data, um lembrete do presente. No máximo um aviso por dia, e nunca com o nome do seu amigo.</p>
          <button class="mini" data-acao="desligarLembretes">Desligar lembretes</button>`
       : st === "bloqueado"
-        ? `<p class="pequeno">As notificações estão bloqueadas neste navegador. Para receber os lembretes, libere as notificações do site nas configurações do navegador e volte aqui.</p>`
+        ? `<p class="pequeno"><b>As notificações estão bloqueadas neste celular.</b> Para receber os lembretes:</p>
+           <ol class="pequeno passos-lembrete">${/SamsungBrowser/i.test(navigator.userAgent)
+             ? `<li>No Samsung Internet, toque em <b>☰ → Configurações → Sites e downloads → Notificações</b> e permita <b>divino-presente.web.app</b>.</li>
+                <li>Nas <b>Configurações do celular → Aplicativos → Samsung Internet → Notificações</b>, deixe ligado.</li>`
+             : `<li>Toque no <b>cadeado 🔒</b> ao lado do endereço do site → <b>Permissões</b> (ou Configurações do site) → <b>Notificações → Permitir</b>.</li>
+                <li>Nas <b>Configurações do celular → Aplicativos</b>, abra o seu navegador → <b>Notificações</b> e deixe ligado.</li>`}
+             <li>Volte aqui e toque em <b>Tentar de novo</b>.</li></ol>
+           <p class="pequeno"><b>Tem o app Divino Presente instalado?</b> Aí quem decide as notificações deste site é o app: ligue os lembretes por ele, ou em <b>Configurações do celular → Aplicativos → Divino Presente → Notificações → Permitir</b>.</p>
+           <button class="btn" data-acao="ligarLembretes">Tentar de novo</button>`
         : st === "sem-suporte"
           ? `<p class="pequeno">Este navegador não recebe lembretes. No iPhone, toque em <b>Compartilhar → Adicionar à Tela de Início</b> e abra pelo ícone.</p>`
           : `<p class="pequeno">Receba um convite de manhã para <b>orar pelo pedido</b> de quem você tirou e, mais perto da data, um lembrete para <b>comprar o presente</b>. No máximo um aviso por dia, e nunca com o nome do seu amigo.</p>
@@ -601,7 +609,7 @@
           <p>Seu nome no sorteio: <b>${esc(ev.eu.nome)}</b></p>
           <p class="pequeno">Assim que o organizador sortear, abra este link para ver quem você tirou.</p>
         </section>`);
-      partes.push(avisoApp(), cartaoConvite(ev), cartaoPerfil(ev), cartaoLembretes(), cartaoDependentes(ev), cartaoParticipantes(ev));
+      partes.push(avisoApp(), cartaoConvite(ev), cartaoPerfil(ev), cartaoIdeiasFaixa(ev), cartaoLembretes(), cartaoDependentes(ev), cartaoParticipantes(ev));
       if (ev.souOrganizador && api.adicionarNomes) partes.push(`
         <form class="cartao" id="fNomes">
           <h3>➕ Cadastrar nomes na lista</h3>
@@ -780,6 +788,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
         <h3>⏳ Falta fazer o sorteio${noInicio ? ` de <i>${esc(ev.nome)}</i>` : ""}</h3>
         <p>${prazo} ${situacao}</p>
         <p class="pequeno">Reenvie o link no grupo da família para quem ainda não entrou. ${pronto ? "Se já estão todos, pode sortear agora." : "Quando todos entrarem, é só sortear."}</p>
+        ${n != null && n >= 0 && n <= 14 ? `<p class="pequeno">🚚 Sorteie o quanto antes: quem tirar precisa de tempo para escolher e comprar, e pela internet a entrega leva alguns dias.</p>` : ""}
         <a class="btn grande whats" target="_blank" rel="noopener" href="${whats(textoLembreteConvite(ev))}" data-reenviar>💬 Reenviar o link no WhatsApp</a>
         ${noInicio ? `<a class="btn secundario" href="#/e/${esc(ev.id)}">🎲 Abrir e sortear</a>` : pronto ? `<button class="btn secundario" data-acao="irSortear">🎲 Ir para o sorteio</button>` : ""}
         <button class="mini" data-acao-falta="depois" data-id="${esc(ev.id)}">Lembrar amanhã</button>
@@ -903,8 +912,24 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       <a class="btn whats" target="_blank" rel="noopener" href="${whats(textoDoDia(ev))}">💬 Compartilhar no grupo</a>
     </section>`;
 
+  // Prazo honesto para o presente chegar: pela internet, até uma semana antes da revelação.
+  function prazoEntrega(ev) {
+    if (!ev.dataRevelacao || (ev.atual && ev.atual.comprou)) return "";
+    const n = diasAte(ev.dataRevelacao);
+    if (n < 0) return "";
+    if (n > 7) {
+      const [a, m, d] = ev.dataRevelacao.split("-").map(Number);
+      const ate = new Date(a, m - 1, d - 7);
+      const dm = `${String(ate.getDate()).padStart(2, "0")}/${String(ate.getMonth() + 1).padStart(2, "0")}`;
+      return `<p class="prazo-entrega">🚚 Para chegar a tempo pela internet, compre até <b>${dm}</b>. O prazo de entrega varia por loja e CEP: confira antes de fechar a compra.</p>`;
+    }
+    if (n >= 2) return `<p class="prazo-entrega">🚚 Faltam <b>${n} dias</b>: escolha entrega rápida (Full no Mercado Livre, Prime na Amazon) e confira a data de entrega antes de comprar, ou compre numa loja perto de você.</p>`;
+    return `<p class="prazo-entrega">🏃 A revelação é <b>${n === 1 ? "amanhã" : "hoje"}</b>: o mais seguro é comprar numa loja perto de você.</p>`;
+  }
+
   const cartaoCompra = (ev) => `
     <section class="cartao" id="compra">
+      ${prazoEntrega(ev)}
       <label class="interruptor"><input type="checkbox" data-acao="comprei" ${ev.atual.comprou ? "checked" : ""}>
         <span>🛍️ Já comprei o presente</span></label>
       <p class="pequeno">O organizador vê só quantos já compraram, nunca quem.</p>
@@ -992,14 +1017,33 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
   function blocoProcurar(a, ev) {
     if (!window.Sugestoes || !window.Sugestoes.itensDoDesejo) return "";
     const itens = window.Sugestoes.itensDoDesejo(a.desejos);
-    if (!itens.length) return "";
-    return `<div class="procurar"><p class="ideias-titulo">Procurar o que foi pedido</p>
-      <ul class="ideias">${itens.map((t) => `
+    const links = window.Sugestoes.linksDoDesejo ? window.Sugestoes.linksDoDesejo(a.desejos) : [];
+    if (!itens.length && !links.length) return "";
+    return `<div class="procurar"><p class="ideias-titulo">Procurar o que foi pedido</p>${ev ? prazoEntrega(ev) : ""}
+      <ul class="ideias">${links.map((l) => `
+        <li><span><b>Link deixado na lista</b><small>${esc(l.site)}</small></span>
+          <span class="lojas"><a class="btn secundario pequeno-btn" data-loja="link-da-pessoa" data-origem="desejo" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer" href="${esc(l.url)}">Abrir link</a></span></li>`).join("")}${itens.map((t) => `
         <li><span><b>${esc(t)}</b></span>
           <span class="lojas">${window.Sugestoes.buscarDesejo(t, { faixa: a.faixa, valor: ev && ev.valor }).map((l) => linkLoja(l, "desejo")).join("")}</span></li>`).join("")}
       </ul>
       <p class="pequeno aviso-parceiro">Ao tocar, só o texto daquele item vai como busca para a loja, sem nome nem grupo. Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você.${avisoShopee()}</p>
     </div>`;
+  }
+
+  // Antes do sorteio: os presentes mais pedidos no app que cabem no valor do grupo. Usa só o valor do grupo
+  // e as somas anônimas do painel; nada de ninguém do grupo.
+  function cartaoIdeiasFaixa(ev) {
+    if (!window.Sugestoes || !window.Sugestoes.ideiasDaFaixa || !ev.valor) return "";
+    const lista = window.Sugestoes.ideiasDaFaixa(ev.valor);
+    if (!lista.length) return "";
+    return `<section class="cartao" id="ideiasFaixa"><h3>🎁 Os mais pedidos ${esc(/^\s*até/i.test(valorTexto(ev.valor)) ? valorTexto(ev.valor).trim() : "até " + valorTexto(ev.valor))}</h3>
+      <p class="pequeno">Os presentes que mais aparecem nas listas do Divino Presente e cabem no valor do seu grupo. Bom para já ir pensando, ou para inspirar a sua própria lista.</p>
+      <ul class="ideias">${lista.map((s) => `
+        <li><span><b>${esc(s.titulo)}</b><small>~R$ ${s.preco}</small></span>
+          <span class="lojas">${s.lojas.map((l) => linkLoja(l, "faixa")).join("")}</span></li>`).join("")}
+      </ul>
+      <p class="pequeno aviso-parceiro">Links de parceiros: o app pode receber uma pequena comissão, sem custo a mais para você. Nenhum dado seu vai no link.${avisoShopee()}</p>
+    </section>`;
   }
 
   // Sugestões de presente: escolhidas no próprio celular; o link nunca leva nome nem desejos.
@@ -1092,7 +1136,9 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       }
       if (a === "revelar") tentar(() => mostrarAmigo(ev), b);
       if (a === "ligarLembretes") {
-        if (await tentar(() => api.ativarLembretes(), b)) { aviso("Pronto! Você vai receber os lembretes."); const c = $("#lembretes"); if (c) c.outerHTML = cartaoLembretes(); }
+        const ok = await tentar(() => api.ativarLembretes(), b);
+        if (ok) aviso("Pronto! Você vai receber os lembretes.");
+        const c = $("#lembretes"); if (c) c.outerHTML = cartaoLembretes(); // ok ou bloqueado: mostra o passo a passo
         return;
       }
       if (a === "desligarLembretes") {
@@ -1238,7 +1284,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       <p class="pequeno suave">Listas de todos os grupos (menos de quem pediu para não usar), somadas uma vez por dia. Um item ou recorte só aparece quando pelo menos ${(r && r.minimo) || 5} pessoas pediram; nenhum nome ou lista é mostrado.</p>`;
     if (!r || !r.pessoas) return `<section class="cartao" id="desejos">${cab}<p>Ainda sem dados: os números aparecem aqui depois da próxima soma do robô.</p></section>`;
     return `<section class="cartao" id="desejos">${cab}
-      <p><b>${n(r.pessoas)}</b> pessoas com permissão e lista · atualizado em ${new Date(r.atualizadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>
+      <p><b>${n(r.pessoas)}</b> pessoas com lista · atualizado em ${new Date(r.atualizadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>
       <div class="duas-colunas"><div><h4>Itens mais pedidos</h4>${lista(r.geral.itens)}</div><div><h4>Ideias do catálogo</h4>${lista(r.geral.categorias)}</div></div>
       ${(r.grupos || []).map((g) => `<details><summary>${esc(g.faixa ? nomeFaixa(g.faixa) : "Idade não informada")} <small>(${g.pessoas} pessoas)</small></summary>
         <div class="duas-colunas"><div><h4>Itens</h4>${lista(g.itens)}</div><div><h4>Ideias do catálogo</h4>${lista(g.categorias)}</div></div></details>`).join("")}

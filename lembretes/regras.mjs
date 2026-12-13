@@ -3,6 +3,7 @@
 // espaçado (oração a cada 2 dias, presente a cada 3, desejos a cada 4–5) e diário só na reta final;
 // nunca o nome de quem foi tirado (a notificação aparece na tela bloqueada).
 
+const ddmm = (data, delta = 0) => { const d = new Date(Date.parse(data) + delta * 864e5); return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
 export const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
 /**
@@ -10,7 +11,7 @@ export const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 
  * @param {"manha"|"meio"|"tarde"} p.turno
  * @param {string} p.hoje  YYYY-MM-DD (fuso de Brasília)
  * @param {{ultimoDia?:string, ultimo?:Record<string,string>}} p.disp
- * @param {Array<{id:string,nome:string,status:string,dataRevelacao:string,comprou:boolean,temDesejos:boolean}>} p.grupos
+ * @param {Array<{id:string,nome:string,status:string,dataRevelacao:string,comprou:boolean,temDesejos:boolean,organizador?:boolean}>} p.grupos
  * @returns {null | {tipo:string, eventoId:string, titulo:string, corpo:string}}
  */
 export function escolherLembrete({ turno, hoje, disp = {}, grupos }) {
@@ -40,11 +41,18 @@ export function escolherLembrete({ turno, hoje, disp = {}, grupos }) {
     return null;
   }
   if (turno === "tarde") {
+    // Organizador com grupo ainda sem sorteio perto da data: a cada 2 dias, e todo dia na última semana.
+    const s = ativos.find((x) => x.status === "aberto" && x.organizador && x.dias >= 1 && x.dias <= 14);
+    if (s && (s.dias <= 7 || desde("sortear") >= 2)) {
+      const quando = s.dias === 1 ? "A revelação é amanhã" : `Faltam ${s.dias} dias`;
+      return { tipo: "sortear", eventoId: s.id, titulo: "🎲 Falta fazer o sorteio", corpo: `${quando} em “${s.nome}”. Sorteie logo para todos terem tempo de comprar o presente.` };
+    }
     const g = ativos.find((x) => x.status === "sorteado" && !x.comprou && x.dias <= 21);
     if (!g || g.dias === 0) return null;
     if (g.dias <= 3 || desde("presente") >= 3) {
       const quando = g.dias === 1 ? "A revelação é amanhã" : `Faltam ${g.dias} dias`;
-      return { tipo: "presente", eventoId: g.id, titulo: "🛍️ Já comprou o presente?", corpo: `${quando}. Veja as ideias que combinam com o pedido do seu amigo.` };
+      const prazo = g.dias > 7 ? ` Pela internet, compre até ${ddmm(g.dataRevelacao, -7)} para chegar a tempo.` : g.dias >= 2 ? " Escolha entrega rápida ou compre numa loja perto." : "";
+      return { tipo: "presente", eventoId: g.id, titulo: "🛍️ Já comprou o presente?", corpo: `${quando}.${prazo} Veja as ideias que combinam com o pedido do seu amigo.` };
     }
     return null;
   }

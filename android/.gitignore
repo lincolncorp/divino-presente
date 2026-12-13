@@ -5,3 +5,7 @@ chave/
 .gradle/
 build/
 app/build/
+local.properties
+.gradle/
+app/build/
+build/

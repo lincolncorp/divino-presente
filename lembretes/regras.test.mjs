@@ -27,4 +27,14 @@ t("nunca leva o nome de quem foi tirado", () => {
   }
 });
 t("escolhe o grupo com data mais próxima", () => assert.equal(e({ turno: "tarde", hoje: "2026-12-10", grupos: [G({ id: "longe", dataRevelacao: "2026-12-30" }), G({ id: "perto", dataRevelacao: "2026-12-15" })] }).eventoId, "perto"));
+t("organizador sem sorteio a 10 dias: aviso à tarde", () => {
+  const r = e({ turno: "tarde", hoje: "2026-12-14", grupos: [G({ status: "aberto", organizador: true })] });
+  assert.equal(r.tipo, "sortear"); assert.match(r.corpo, /Faltam 10 dias/);
+});
+t("organizador: a cada 2 dias antes da última semana", () => assert.equal(e({ turno: "tarde", hoje: "2026-12-14", disp: { ultimo: { sortear: "2026-12-13" } }, grupos: [G({ status: "aberto", organizador: true })] }), null));
+t("organizador: todo dia na última semana", () => assert.equal(e({ turno: "tarde", hoje: "2026-12-20", disp: { ultimo: { sortear: "2026-12-19" } }, grupos: [G({ status: "aberto", organizador: true })] }).tipo, "sortear"));
+t("quem não organiza não recebe aviso de sortear", () => assert.equal(e({ turno: "tarde", hoje: "2026-12-14", grupos: [G({ status: "aberto" })] }), null));
+t("longe da data (20 dias) não cobra o sorteio", () => assert.equal(e({ turno: "tarde", hoje: "2026-12-04", grupos: [G({ status: "aberto", organizador: true })] }), null));
+t("presente com mais de 7 dias: diz até quando comprar pela internet", () => assert.match(e({ turno: "tarde", hoje: "2026-12-10", grupos: [G()] }).corpo, /compre até 17\/12/));
+t("presente a 5 dias: entrega rápida ou loja perto", () => assert.match(e({ turno: "tarde", hoje: "2026-12-19", grupos: [G()] }).corpo, /entrega rápida/));
 console.log(`${n} testes OK`);

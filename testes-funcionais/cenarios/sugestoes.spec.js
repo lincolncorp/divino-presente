@@ -1,7 +1,7 @@
 // Sugestões de presente com links de parceiros.
 // Regra principal: o link NUNCA leva o nome de ninguém nem dados do grupo.
 const { test } = require("@playwright/test");
-const { abrirDemo, sortear, quemTirou, expect } = require("./ajuda");
+const { abrirDemo, sortear, quemTirou, serPessoa, expect } = require("./ajuda");
 
 const NOMES = ["Éber", "Eber", "Vó Maria", "Vo Maria", "Maria", "Tio João", "Joao", "Ana", "Pedro", "demo1"];
 const sem = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -40,8 +40,10 @@ test("nenhum link leva nome, grupo ou dados pessoais", async ({ page }) => {
   expect(await links.count()).toBeGreaterThan(0);
   for (const a of await links.all()) {
     const href = sem(decodeURIComponent(await a.getAttribute("href")));
-    for (const n of NOMES) expect(href).not.toContain(sem(n).replace(/\s+/g, "-"));
-    for (const n of NOMES) expect(href).not.toContain(sem(n));
+    // o código de afiliado do Mercado Livre (matt_word=eberlincoln) é do dono do app, não de quem usa: fica fora da checagem
+    const busca = href.replace(/[?&]matt_word=eberlincoln/, "");
+    for (const n of NOMES) expect(busca).not.toContain(sem(n).replace(/\s+/g, "-"));
+    for (const n of NOMES) expect(busca).not.toContain(sem(n));
     expect(href).not.toContain("saude"); // pedido de oração
     expect(href).not.toContain("chinelo-36"); // tamanho
     expect(href).toMatch(/^https:\/\/(lista\.mercadolivre\.com\.br|mercadolivre\.com|www\.mercadolivre\.com\.br|www\.amazon\.com\.br|meli\.la|shopee\.com\.br)\//);
@@ -138,15 +140,15 @@ test("ordem das lojas: Shopee, Mercado Livre e por último Amazon", async ({ pag
       ideia: S.sugerir({ desejos: "caneca", faixa: "adulto", valor: "R$ 100" }, 1)[0].lojas.map((l) => l.nome),
     };
   });
-  expect(r.ativa).toBe(true); // em localhost e homologação, mesmo sem o código de afiliado
+  expect(r.ativa).toBe(true);
   for (const o of [r.barato, r.caro, r.ideia]) expect(o).toEqual(["Shopee", "Mercado Livre", "Amazon"]);
-  expect(r.url).toBe("https://shopee.com.br/search?keyword=Caneca%20personalizada");
+  expect(r.url).toMatch(/^https:\/\/shopee\.com\.br\/search\?keyword=Caneca%20personalizada&mmp_pid=an_18375321365&.*utm_source=an_18375321365/);
 });
 
 test("Shopee aparece na tela com o aviso de prazo de entrega", async ({ page }) => {
   await abrirDemo(page);
   await revelarAVo(page);
-  await expect(page.locator(".procurar a[data-loja=Shopee]").first()).toHaveAttribute("href", /^https:\/\/shopee\.com\.br\/search\?keyword=/);
+  await expect(page.locator(".procurar a[data-loja=Shopee]").first()).toHaveAttribute("href", /^https:\/\/shopee\.com\.br\/search\?keyword=[^&]+&mmp_pid=an_18375321365&/);
   await expect(page.locator(".procurar .aviso-parceiro")).toContainText("Na Shopee, confira o prazo de entrega");
 });
 
@@ -155,4 +157,27 @@ test("na tela, os botões seguem a ordem Shopee, Mercado Livre, Amazon", async (
   await revelarAVo(page);
   const nomes = await page.locator(".procurar li").first().locator("a").allInnerTexts();
   expect(nomes).toEqual(["Shopee", "Mercado Livre", "Amazon"]);
+});
+
+test("lista com link, preço e cor solta: link vira 'Abrir link', nada fica por cima dos botões", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await abrirDemo(page);
+  await serPessoa(page, "vo");
+  await page.locator("#fPerfil textarea[name=desejos]").fill(
+    "Brinco dourado\ndourado\nos dois. já que cada um custa R$20,00 juntando os dois ainda dá menos de R$50\nlink: https://br.shp.ee/krnZeSM3MuitoLongoParaCaberNaTelaDoCelular\nsegundo: uma ring light pra gravar vídeos legais");
+  await page.locator("#fPerfil").getByRole("button", { name: "Salvar" }).click();
+  await expect(page.locator("#fPerfil").getByRole("button", { name: /Salvo/ })).toBeVisible();
+  await revelarAVo(page);
+  const bloco = page.locator(".procurar");
+  const textos = await bloco.locator("li > span:first-child b").allInnerTexts();
+  expect(textos).toEqual(["Link deixado na lista", "Brinco dourado", "ring light pra gravar vídeos legais"]);
+  await expect(bloco.getByRole("link", { name: "Abrir link" })).toHaveAttribute("href", "https://br.shp.ee/krnZeSM3MuitoLongoParaCaberNaTelaDoCelular");
+  for (const li of await bloco.locator("li").all()) {
+    const texto = await li.locator("> span").first().boundingBox();
+    const lojas = await li.locator(".lojas").boundingBox();
+    expect(texto.y + texto.height).toBeLessThanOrEqual(lojas.y + 1); // texto em cima, botões embaixo
+  }
+  // o texto da lista (com o link inteiro) não passa da largura da tela
+  const [scroll, largura] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+  expect(scroll).toBeLessThanOrEqual(largura + 1);
 });

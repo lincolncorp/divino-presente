@@ -296,15 +296,33 @@ export function criarApi(config) {
     lembretesEstado() {
       if (!("Notification" in window)) return "sem-suporte";
       if (Notification.permission === "denied") return "bloqueado";
+      // O navegador disse "sim" ao site mas o celular bloqueou (ex.: notificações do Samsung Internet desligadas no Android).
+      try { if (localStorage.getItem("dp-lembretes-bloqueado") === "sim") return "bloqueado"; } catch {}
       try { return localStorage.getItem("dp-lembretes") === "sim" && Notification.permission === "granted" ? "ativo" : "inativo"; } catch { return "inativo"; }
     },
     ativarLembretes: proteger(async () => {
       if (!(await isSupported().catch(() => false))) throw new Error("Este navegador não recebe notificações. No Android, use o Chrome ou o app.");
+      const bloqueou = () => {
+        try { localStorage.setItem("dp-lembretes-bloqueado", "sim"); } catch {}
+        return new Error("As notificações estão bloqueadas neste celular. Veja logo abaixo como liberar.");
+      };
+      try { localStorage.removeItem("dp-lembretes-bloqueado"); } catch {}
       const perm = await Notification.requestPermission();
-      if (perm !== "granted") throw new Error("As notificações ficaram bloqueadas. Libere nas configurações do navegador para receber os lembretes.");
+      if (perm !== "granted") throw bloqueou();
+      // Samsung Internet: a resposta chega "granted" antes de Notification.permission mudar. Se o Firebase lê
+      // "default" ali, pede de novo fora do toque e o navegador nega (messaging/permission-blocked). Espera assentar.
+      for (let i = 0; i < 20 && Notification.permission !== "granted"; i++) await new Promise((r) => setTimeout(r, 100));
+      if (Notification.permission === "denied") throw bloqueou();
       const reg = await navigator.serviceWorker.register("sw.js");
       await navigator.serviceWorker.ready;
-      const token = await getToken(getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg });
+      let token;
+      try { token = await getToken(getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg }); }
+      catch (e) {
+        const c = (e && e.code) || "";
+        if (/permission-blocked|permission-default/.test(c)) throw bloqueou();
+        console.error("[DivinoPresente] lembretes", c, e && e.message);
+        throw new Error("Não consegui ligar os lembretes agora. Verifique a internet e tente de novo.");
+      }
       if (!token) throw new Error("Não consegui ligar os lembretes agora. Tente de novo.");
       await setDoc(doc(db, "dispositivos", uid()), {
         tokens: arrayUnion(token), ativo: true, atualizadoEm: serverTimestamp(),
