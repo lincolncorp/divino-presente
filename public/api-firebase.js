@@ -254,7 +254,11 @@ export function criarApi(config) {
         conta(evs), st("aberto"), st("sorteado"), st("arquivado"), st("cancelado"),
         conta(query(evs, where("criadoEm", ">=", semana))), conta(query(evs, where("sorteadoEm", ">=", semana))),
       ]);
-      return { grupos, status: { aberto, sorteado, arquivado, cancelado }, criados7, sorteados7, em: Date.now() };
+      // "sorteado" só vira "arquivado" 30 dias depois da revelação: conta à parte os que já passaram da data.
+      const hoje = new Date().toLocaleDateString("sv-SE");
+      const sort = await getDocs(query(evs, where("status", "==", "sorteado")));
+      const revelados = sort.docs.filter((d) => (d.data().dataRevelacao || "9999") <= hoje).length;
+      return { grupos, status: { aberto, sorteado, arquivado, cancelado }, revelados, criados7, sorteados7, em: Date.now() };
     }),
     // Totais anônimos dos desejos (menos de quem pediu para não usar a lista), gravados pelo robô em estatisticas/desejos.
     estatisticasDesejos: proteger(async () => {

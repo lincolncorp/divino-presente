@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612131000";
+  const VERSAO = "202612150130";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -1271,8 +1271,8 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
         ${num("grupos criados", n(r.grupos))}
         ${num("fizeram o sorteio", n(sortearam), `${pct(sortearam, validos)} dos grupos não excluídos`)}
         ${num("aguardando sorteio", n(st.aberto))}
-        ${num("sorteados", n(st.sorteado))}
-        ${num("revelados (encerrados)", n(st.arquivado))}
+        ${num("sorteados, antes da revelação", n((st.sorteado || 0) - (r.revelados || 0)))}
+        ${num("já revelados", n((r.revelados || 0) + (st.arquivado || 0)), "a data da revelação já passou")}
         ${num("excluídos", n(st.cancelado))}</div></section>
       <section class="cartao"><h3>Últimos 7 dias</h3><div class="painel-grade">
         ${num("grupos criados", n(r.criados7))}
