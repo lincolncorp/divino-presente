@@ -45,8 +45,11 @@ test("texto do app escapado: nome com HTML não vira código", async ({ page }) 
 test("'Ajude quem te tirar': título dentro da caixa e nada sai da tela (360px)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await abrirDemo(page);
-  const caixa = await page.locator(".ajuda").boundingBox();
-  const titulo = await page.locator(".ajuda-titulo").boundingBox();
+  await expect(page.locator(".ajuda-titulo")).toBeVisible();
+  // mede caixa e título no mesmo quadro: cartões que entram acima (ex.: aviso de testador) deslocam a página
+  const [caixa, titulo] = await page.evaluate(() => [".ajuda", ".ajuda-titulo"].map((s) => {
+    const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width };
+  }));
   expect(caixa.x).toBeGreaterThanOrEqual(0);
   expect(caixa.x + caixa.width).toBeLessThanOrEqual(360);
   expect(titulo.y).toBeGreaterThan(caixa.y);                          // título dentro, não na borda

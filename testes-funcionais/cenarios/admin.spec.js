@@ -60,3 +60,19 @@ test("painel mostra média, menor e maior valor dos grupos e a lista de produtos
   expect(await produtos.locator("tbody tr").count()).toBeGreaterThan(80);
   await expect(page.locator("#painel")).not.toContainText("Vó Maria");
 });
+
+test("grupo sorteado com a data da revelação já passada conta como revelado", async ({ page }) => {
+  await abrirComoAdmin(page);
+  await sortear(page);
+  // muda a data antes de a demonstração carregar a memória na próxima página
+  await page.addInitScript(() => {
+    const k = "divino-presente-demo-v3";
+    try { const m = JSON.parse(localStorage.getItem(k)); Object.values(m.eventos).forEach((e) => { e.dataRevelacao = "2020-12-24"; }); localStorage.setItem(k, JSON.stringify(m)); } catch {}
+  });
+  await page.goto("/?demo&admin&r=1");
+  await expect(page.getByText("A revelação já aconteceu")).toBeVisible();
+  await page.evaluate(() => { location.hash = "#/admin"; });
+  const painel = page.locator("#painel");
+  await expect(painel.locator(".painel-num", { hasText: "já revelados" })).toContainText("1");
+  await expect(painel.locator(".painel-num", { hasText: "antes da revelação" })).toContainText("0");
+});

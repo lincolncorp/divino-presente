@@ -85,10 +85,13 @@ test("lembretes bloqueados no celular: mensagem em português, passo a passo e '
   await expect(page.locator("#lembretes")).toContainText("Lembretes ligados");
 });
 
-test("aviso 'Baixe o app': dá para fechar e continuar no site; não aparece dentro do app", async ({ page }) => {
+test("aviso 'Seja testador': grupo e teste da Play; dá para fechar e continuar no site; não aparece dentro do app", async ({ page }) => {
   await abrirDemo(page);
   await page.goto("/?demo&banner=1#/e/demo1");
-  await expect(page.locator("#avisoApp")).toContainText("Baixe o app");
+  const aviso = page.locator("#avisoApp");
+  await expect(aviso).toContainText("antes de todo mundo");
+  await expect(aviso.getByRole("link", { name: /grupo de testadores/ })).toHaveAttribute("href", "https://groups.google.com/g/testadores-divino-presente");
+  await expect(aviso.getByRole("link", { name: /ative o teste/ })).toHaveAttribute("href", "https://play.google.com/apps/testing/br.com.lincolncorp.divinopresente");
   await page.getByRole("button", { name: /Agora não/ }).click();
   await expect(page.locator("#avisoApp")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Convide a família/ })).toBeVisible();   // segue no site

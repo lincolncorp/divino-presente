@@ -318,7 +318,9 @@
       const evs = Object.values(ler().eventos || {});
       const status = { aberto: 0, sorteado: 0, arquivado: 0, cancelado: 0 };
       evs.forEach((e) => { if (e.status in status) status[e.status]++; });
-      return { grupos: evs.length, status,
+      const hoje = new Date().toLocaleDateString("sv-SE");
+      const revelados = evs.filter((e) => e.status === "sorteado" && (e.dataRevelacao || "9999") <= hoje).length;
+      return { grupos: evs.length, status, revelados,
         criados7: evs.length, sorteados7: status.sorteado, em: Date.now() };
     },
     // Na demonstração não há robô: o painel mostra o exemplo de como os totais aparecem.

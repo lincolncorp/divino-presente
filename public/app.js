@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612130110";
+  const VERSAO = "202612150130";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -268,6 +268,9 @@
   // ---------- app na Play Store ----------
   // Preencha quando o app estiver publicado; vazio = o aviso não aparece (exceto com ?banner=1, para testar).
   const LINK_PLAY = "";
+  // Teste fechado da Play: quem entra no grupo vira testador e pode instalar o app antes de todos.
+  const GRUPO_TESTE = "https://groups.google.com/g/testadores-divino-presente";
+  const LINK_TESTE = "https://play.google.com/apps/testing/br.com.lincolncorp.divinopresente";
   (function marcarOrigem() {
     try { if (/[?&]origem=app\b/.test(location.search)) localStorage.setItem("dp-no-app", "1"); } catch {}
   })();
@@ -277,21 +280,32 @@
   }
   function mostrarAvisoApp() {
     const forcar = /[?&]banner=1\b/.test(location.search);
-    if (!forcar && (!LINK_PLAY || !/Android/i.test(navigator.userAgent))) return false;
+    if (!forcar && ((!LINK_PLAY && !LINK_TESTE) || !/Android/i.test(navigator.userAgent))) return false;
     if (dentroDoApp()) return false;
     try { const ate = Number(localStorage.getItem("dp-aviso-app-ate") || 0); if (!forcar && Date.now() < ate) return false; } catch {}
     return true;
   }
-  const avisoApp = () => mostrarAvisoApp() ? `
+  const avisoApp = () => !mostrarAvisoApp() ? "" : LINK_PLAY ? `
     <section class="cartao aviso-app" id="avisoApp">
       <div class="aviso-app-topo"><span class="aviso-app-icone">${MARCA}</span>
         <div><h3>Baixe o app Divino Presente</h3>
         <p class="pequeno">No app você recebe lembretes: <b>orar pelo pedido</b> de quem você tirou e <b>não esquecer o presente</b>. Um aviso por dia, no máximo.</p></div></div>
-      <a class="btn grande" href="${esc(LINK_PLAY || "https://play.google.com/store")}" target="_blank" rel="noopener" data-acao-app="baixar">Baixar na Play Store</a>
+      <a class="btn grande" href="${esc(LINK_PLAY)}" target="_blank" rel="noopener" data-acao-app="baixar">Baixar na Play Store</a>
       <button class="btn secundario" data-acao-app="depois">Agora não, continuar no site</button>
-    </section>` : "";
+    </section>` : `
+    <section class="cartao aviso-app" id="avisoApp">
+      <div class="aviso-app-topo"><span class="aviso-app-icone">${MARCA}</span>
+        <div><h3>Quer o app no Android antes de todo mundo?</h3>
+        <p class="pequeno">Seja testador do app Divino Presente. É grátis e leva 1 minuto. Você só precisa estar com a sua conta Google no celular.</p></div></div>
+      <ol class="pequeno passos-teste">
+        <li><a href="${esc(GRUPO_TESTE)}" target="_blank" rel="noopener" data-acao-app="grupo">Entre no grupo de testadores</a> (toque em <b>Participar do grupo</b>).</li>
+        <li>Depois, <a href="${esc(LINK_TESTE)}" target="_blank" rel="noopener" data-acao-app="teste">ative o teste e instale o app</a> pela Play Store.</li>
+      </ol>
+      <button class="btn secundario" data-acao-app="depois">Agora não</button>
+    </section>`;
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-acao-app]"); if (!b) return;
+    if (b.dataset.acaoApp === "grupo") return; // o passo 2 continua visível
     try { localStorage.setItem("dp-aviso-app-ate", String(Date.now() + 14 * 864e5)); } catch {}
     if (b.dataset.acaoApp === "depois") { e.preventDefault(); const c = $("#avisoApp"); if (c) c.remove(); }
   });
@@ -1257,8 +1271,8 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
         ${num("grupos criados", n(r.grupos))}
         ${num("fizeram o sorteio", n(sortearam), `${pct(sortearam, validos)} dos grupos não excluídos`)}
         ${num("aguardando sorteio", n(st.aberto))}
-        ${num("sorteados", n(st.sorteado))}
-        ${num("revelados (encerrados)", n(st.arquivado))}
+        ${num("sorteados, antes da revelação", n((st.sorteado || 0) - (r.revelados || 0)))}
+        ${num("já revelados", n((r.revelados || 0) + (st.arquivado || 0)), "a data da revelação já passou")}
         ${num("excluídos", n(st.cancelado))}</div></section>
       <section class="cartao"><h3>Últimos 7 dias</h3><div class="painel-grade">
         ${num("grupos criados", n(r.criados7))}
