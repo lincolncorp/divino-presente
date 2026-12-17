@@ -221,8 +221,14 @@
   const buscaShopee = (termos) => "https://shopee.com.br/search?keyword=" + encodeURIComponent(String(termos).trim()) + (SHOPEE_AFILIADO ? "&" + SHOPEE_AFILIADO : "");
   // Ordem das lojas (pedido do dono): Shopee, Mercado Livre e, por último, Amazon.
   const ORDEM_LOJAS = ["Shopee", "Mercado Livre", "Amazon"];
-  function comShopee(lojas, termos) {
-    const todas = SHOPEE_ATIVA ? [{ nome: "Shopee", url: buscaShopee(termos), afiliado: !!SHOPEE_AFILIADO }, ...lojas] : lojas;
+  // Link curto oficial (s.shopee.com.br), gerado pelo robô em shopee-links.js: passa pelo app da Shopee sem perder a comissão.
+  // Sem ele, a busca montada (que pode perder o rastreio quando o celular abre o app da loja).
+  function urlShopee(termos, id) {
+    const L = (typeof window !== "undefined" && window.SHOPEE_LINKS) || {};
+    return (id && L.catalogo && L.catalogo[id]) || (L.termos && L.termos[termoDoItem(termos)]) || buscaShopee(termos);
+  }
+  function comShopee(lojas, termos, id) {
+    const todas = SHOPEE_ATIVA ? [{ nome: "Shopee", url: urlShopee(termos, id), afiliado: !!SHOPEE_AFILIADO }, ...lojas] : lojas;
     return todas.sort((a, b) => ORDEM_LOJAS.indexOf(a.nome) - ORDEM_LOJAS.indexOf(b.nome));
   }
 
@@ -272,7 +278,7 @@
       const lojas = [];
       if (AMAZON_TAG) lojas.push({ nome: "Amazon", url: buscaAmazon(item, palavrasDoDesejo, faixa, teto), afiliado: true });
       lojas.push({ nome: "Mercado Livre", url: ml, afiliado: true });
-      const todas = comShopee(lojas, item.busca);
+      const todas = comShopee(lojas, item.busca, item.id);
       return { id: item.id, titulo: item.titulo, preco: item.preco, combinaComDesejo: acertos > 0, url: todas[0].url, lojas: todas };
     });
   }
@@ -394,7 +400,7 @@
         const ml = item.link || buscaML(item.busca);
         const lojas = [{ nome: "Mercado Livre", url: ml, afiliado: true }];
         if (AMAZON_TAG) lojas.push({ nome: "Amazon", url: buscaAmazon(item, [], "", v), afiliado: true });
-        return { id: item.id, titulo: item.titulo, preco: item.preco, lojas: comShopee(lojas, item.busca) };
+        return { id: item.id, titulo: item.titulo, preco: item.preco, lojas: comShopee(lojas, item.busca, item.id) };
       });
   }
 

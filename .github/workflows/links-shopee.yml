@@ -1,0 +1,44 @@
+# Links oficiais de afiliado da Shopee (s.shopee.com.br) para as ideias do catálogo e os itens mais pedidos.
+# Precisa dos segredos SHOPEE_APP_ID e SHOPEE_SECRET (portal de afiliados > Open API) e do FIREBASE_SERVICE_ACCOUNT.
+# Grava public/shopee-links.js no ramo links-shopee-gerados; o site só muda depois do merge e da publicação.
+name: Links da Shopee
+on:
+  workflow_dispatch:
+    inputs:
+      simular:
+        description: "Só listar o que geraria (não chama a Shopee)"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "40 9 * * 1"   # segunda, 06:40 em Brasília (pega os novos itens mais pedidos)
+concurrency: links-shopee
+permissions:
+  contents: write
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: lembretes } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - name: Gerar
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ "${{ inputs.simular }}" = "true" ]; then node links-shopee.mjs --simular; else node links-shopee.mjs; fi
+      - name: Gravar no ramo links-shopee-gerados
+        if: ${{ inputs.simular != true }}
+        working-directory: .
+        run: |
+          git config user.name "robo-divino-presente"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B links-shopee-gerados
+          git add public/shopee-links.js
+          git diff --cached --quiet && { echo "Nada mudou."; exit 0; }
+          git commit -m "Links oficiais da Shopee gerados pelo robô"
+          git push -f origin links-shopee-gerados
