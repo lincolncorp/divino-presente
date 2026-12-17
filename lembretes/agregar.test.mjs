@@ -11,7 +11,7 @@ t("5 pessoas pedindo perfume: aparece com 5", () => {
   const r = agregar(Array.from({ length: 5 }, () => P()));
   assert.equal(r.pessoas, 5);
   assert.deepEqual(r.geral.itens.find((x) => x.nome === "perfume"), { nome: "perfume", n: 5 });
-  assert.deepEqual(r.geral.categorias.find((x) => /Body splash/.test(x.nome)), { nome: "Body splash Cuide-se Bem", n: 5 });
+  assert.deepEqual(r.geral.categorias.find((x) => x.nome === "Body splash Cuide-se Bem"), { nome: "Body splash Cuide-se Bem", n: 5 });
 });
 t("item de uma pessoa só nunca aparece", () => {
   const ps = Array.from({ length: 6 }, () => P()); ps[0] = P({ desejos: "perfume, chocolate, bicicleta azul do João" });
