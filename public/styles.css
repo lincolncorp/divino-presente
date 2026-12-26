@@ -508,3 +508,7 @@ main > .btn.grande, main > .btn:not(.secundario) { background: var(--acento); co
 .passos-lembrete { margin: 4px 0 12px; padding-left: 20px; }
 .passos-lembrete li { margin: 4px 0; }
 .prazo-entrega { margin: 6px 0 10px; padding: 8px 10px; border-radius: 10px; background: var(--neutro-100, #f3efe6); font-size: var(--fs-14); }
+/* correio: mensagens novas */
+.selo-novo { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--coral); color: #fff; font-size: var(--fs-12); line-height: 20px; }
+.aviso-correio { border: 2px solid var(--coral); }
+.aviso-correio p { margin: 0 0 8px; }
