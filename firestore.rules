@@ -211,9 +211,20 @@ service cloud.firestore {
         function souAlvo() { return possoAgirComo(e, alvo); }
         function souQuemTirou() { return euOuMeuDepTirou(e, alvo); }
 
+        // Hora da última leitura de cada lado ("✓ Lida"); só o próprio lado grava a sua.
+        function soLeitura(campo) {
+          return resource != null && ev(e).status == 'sorteado'
+            && request.resource.data.diff(resource.data).affectedKeys() == [campo].toSet()
+            && request.resource.data[campo] is int
+            && request.resource.data[campo] <= request.time.toMillis() + 600000;
+        }
+
         allow read: if logado() && (souAlvo() || souQuemTirou());
+        allow update: if logado() && ((souAlvo() && soLeitura('lidoAlvo')) || (souQuemTirou() && soLeitura('lidoQuemTirou')));
         allow create, update: if logado() && ev(e).status == 'sorteado'
-          && request.resource.data.keys().hasOnly(['mensagens'])
+          && request.resource.data.keys().hasOnly(['mensagens', 'lidoAlvo', 'lidoQuemTirou'])
+          && (resource == null ? request.resource.data.keys().hasOnly(['mensagens'])
+                               : request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mensagens']))
           && msgs() is list && msgs().size() == antes().size() + 1 && msgs().size() <= 200
           && msgs().hasAll(antes())
           && ultima().keys().hasOnly(['de', 'texto', 'em'])

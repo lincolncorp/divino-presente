@@ -124,6 +124,31 @@ for (let i = 0; i < 7; i++) {
 }
 ok(!viuResponsavel, "criança nunca tirou o responsável em 7 sorteios reais");
 
+// correio secreto no banco real: aviso de mensagem nova e "✓✓ Lida" para quem enviou
+{
+  await org.locator(".persona-op", { hasText: "Eu (" }).click(); await org.waitForTimeout(1500);
+  await org.getByRole("button", { name: /Toque para ver/ }).click().catch(() => {}); await org.waitForTimeout(1500);
+  const amigo = (await org.locator(".nome-amigo").innerText().catch(() => "?")).trim();
+  await org.locator("#fMsg input").fill("Qual seu tamanho?"); await org.locator("#fMsg button").click(); await org.waitForTimeout(1500);
+  ok((await org.locator(".msg.minha .lida").innerText().catch(() => "")).includes("Enviada"), "correio: mensagem aparece como enviada");
+  const alvo = { "Vó Maria": [conv[0], "Eu ("], "Netinha": [conv[0], "Netinha"], "Tio João": [conv[1], "Eu ("], "Joãozinho": [org, "Joãozinho"] }[amigo];
+  ok(!!alvo, "correio: amigo do organizador é " + amigo);
+  if (alvo) {
+    const [pg, op] = alvo;
+    await pg.reload(); await pg.waitForTimeout(2000);
+    if (await pg.locator(".persona-op").count()) { await pg.locator(".persona-op", { hasText: op }).click(); await pg.waitForTimeout(2000); }
+    const aviso = await pg.locator(".aviso-correio").innerText().catch(() => "");
+    ok(/1 mensagem nova/.test(aviso) && !/Éber/.test(aviso), "correio: quem recebeu vê o aviso sem saber quem mandou (" + aviso.replace(/\s+/g, " ").slice(0, 80) + ")");
+    await pg.locator(".aviso-correio").getByRole("button", { name: "Ler agora" }).click().catch(() => {}); await pg.waitForTimeout(2000);
+    ok((await pg.locator("#msgs").innerText().catch(() => "")).includes("tamanho"), "correio: 'Ler agora' abre a mensagem");
+    ok(await pg.locator(".aviso-correio").count() === 0, "correio: aviso some depois de ler");
+    ok(!pg.erros.some((e) => /permission|insufficient/i.test(e)), "correio: marcar como lida sem erro de permissão " + pg.erros.join(" | ").slice(0, 120));
+    await org.reload(); await org.waitForTimeout(2000);
+    await org.locator(".persona-op", { hasText: "Eu (" }).click().catch(() => {}); await org.waitForTimeout(2000);
+    ok((await org.locator(".msg.minha .lida").innerText().catch(() => "")).includes("Lida"), "correio: quem enviou vê ✓✓ Lida");
+  }
+}
+
 // home de novo e excluir
 await org.goto(BASE + "#/"); await org.waitForTimeout(2000);
 ok(await org.locator(".grupo").count() === 1, "início ainda mostra o grupo após sorteio");

@@ -220,7 +220,7 @@
       const e = ev(d.eventId);
       if (e.organizadorUid !== u) erro("Só o organizador pode sortear.");
       if (!d.refazer && e.status !== "aberto") erro("O sorteio já foi feito.");
-      if (d.refazer) { e.pares = {}; e.conversas = {}; e.participantes.forEach((p) => { p.comprou = false; }); e.compraram = 0; }
+      if (d.refazer) { e.pares = {}; e.conversas = {}; e.lidos = {}; e.participantes.forEach((p) => { p.comprou = false; }); e.compraram = 0; }
       const pend = e.participantes.filter((p) => p.vaga).map((p) => p.nome);
       if (pend.length) erro(`Ainda falta se identificar: ${pend.join(", ")}. Peça para tocarem no próprio nome pelo link, ou remova da lista.`);
       const ids = e.participantes.map((p) => p.id);
@@ -260,7 +260,16 @@
     caixaPostal(u, d) {
       const e = ev(d.eventId), me = persona(e, u, d.como), a = amigoDe(e, me.id);
       const ler2 = (id, euSou) => (e.conversas[id] || []).map((m) => ({ texto: m.texto, em: m.em, minha: m.de === euSou }));
-      return { comAmigo: ler2(a, "quemTirou"), comQuemMeTirou: ler2(me.id, "amigo") };
+      const l = (e.lidos = e.lidos || {});
+      const lido = (id, campo) => (l[id] || {})[campo] || 0;
+      return { comAmigo: ler2(a, "quemTirou"), comQuemMeTirou: ler2(me.id, "amigo"),
+        leitura: { amigo: { eu: lido(a, "quemTirou"), outro: lido(a, "alvo") }, quemMeTirou: { eu: lido(me.id, "alvo"), outro: lido(me.id, "quemTirou") } } };
+    },
+    marcarLido(u, d) {
+      const e = ev(d.eventId), me = persona(e, u, d.como);
+      const alvo = d.aba === "amigo" ? amigoDe(e, me.id) : me.id, campo = d.aba === "amigo" ? "quemTirou" : "alvo";
+      const l = (e.lidos = e.lidos || {}); (l[alvo] = l[alvo] || {})[campo] = Math.min(Number(d.em) || Date.now(), Date.now());
+      return { ok: true };
     },
     reenviarAcesso(u, d) {
       const e = ev(d.eventId);

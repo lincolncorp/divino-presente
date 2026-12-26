@@ -145,6 +145,7 @@ test("correio secreto: aviso de mensagem nova aparece para os dois lados e some 
   await page.locator("#fMsg input").fill("Qual seu tamanho?");
   await page.locator("#fMsg button").click();
   await expect(page.locator(".msg.minha")).toContainText("tamanho");
+  await expect(page.locator(".msg.minha .lida")).toHaveText("✓ Enviada");
   await expect(page.locator(".aviso-correio")).toHaveCount(0);
 
   const chave = { "Vó Maria": "vo", "Tio João": "tio", Ana: "ana", Pedro: "pedro" }[amigo];
@@ -161,6 +162,7 @@ test("correio secreto: aviso de mensagem nova aparece para os dois lados e some 
   await page.locator("#fMsg button").click();
 
   await serPessoa(page, "organizador");
+  await expect(page.locator(".msg.minha .lida")).toHaveText("✓✓ Lida");
   await expect(page.locator(".aviso-correio")).toContainText("da pessoa que você tirou");
   await expect(page.locator('[data-novas="amigo"]')).toHaveText("1");
   await page.locator(".aviso-correio").getByRole("button", { name: "Ler agora" }).click();

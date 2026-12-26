@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612150130";
+  const VERSAO = "202612261600";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -971,12 +971,13 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
 
   // Mensagens novas: guarda neste aparelho até quando cada conversa já foi lida.
   const chaveLido = (id, como, aba) => `dp-correio-lido:${id}:${como || "eu"}:${aba}`;
-  const novasDe = (lista, id, como, aba) => {
-    const lido = Number(lsLer(chaveLido(id, como, aba)) || 0);
+  const lidoAte = (r, id, como, aba) => Math.max(Number(lsLer(chaveLido(id, como, aba)) || 0), (r.leitura && r.leitura[aba] && r.leitura[aba].eu) || 0);
+  const novasDe = (r, lista, id, como, aba) => {
+    const lido = lidoAte(r, id, como, aba);
     return lista.filter((m) => !m.minha && m.em > lido).length;
   };
   function avisarNovas(r, id, como) {
-    const n = { amigo: novasDe(r.comAmigo, id, como, "amigo"), quemMeTirou: novasDe(r.comQuemMeTirou, id, como, "quemMeTirou") };
+    const n = { amigo: novasDe(r, r.comAmigo, id, como, "amigo"), quemMeTirou: novasDe(r, r.comQuemMeTirou, id, como, "quemMeTirou") };
     document.querySelectorAll("[data-novas]").forEach((s) => {
       const q = n[s.dataset.novas]; s.hidden = !q; s.textContent = q ? String(q) : "";
     });
@@ -999,12 +1000,21 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
     // a aba aberta só conta como lida quando a pessoa chega ao correio
     if (estado.correioAberto) {
       const ult = Math.max(0, ...lista.filter((m) => !m.minha).map((m) => m.em));
-      if (ult) lsGravar(chaveLido(id, como, estado.abaCorreio), String(ult));
+      if (ult) {
+        lsGravar(chaveLido(id, como, estado.abaCorreio), String(ult));
+        const noServidor = (r.leitura && r.leitura[estado.abaCorreio] && r.leitura[estado.abaCorreio].eu) || 0;
+        // avisa o outro lado que foi lida (só a hora); falha aqui não atrapalha a leitura
+        if (ult > noServidor && api.marcarLido) Promise.resolve(api.marcarLido({ eventId: id, aba: estado.abaCorreio, em: ult, como })).catch(() => {});
+      }
     }
     avisarNovas(r, id, como);
     const outro = estado.abaCorreio === "amigo" ? "Seu amigo" : "Anônimo 🤫";
+    // "✓ Lida" só na sua última mensagem, para não poluir a conversa
+    const ultimaMinha = lista.map((m) => m.minha).lastIndexOf(true);
+    const lidaEm = (r.leitura && r.leitura[estado.abaCorreio] && r.leitura[estado.abaCorreio].outro) || 0;
+    const selo = (m) => `<small class="lida">${lidaEm >= m.em ? "✓✓ Lida" : "✓ Enviada"}</small>`;
     $("#msgs").innerHTML = lista.length
-      ? lista.map((m) => `<div class="msg ${m.minha ? "minha" : ""}"><b>${m.minha ? "Você" : outro}</b>${nl(m.texto)}</div>`).join("")
+      ? lista.map((m, i) => `<div class="msg ${m.minha ? "minha" : ""}"><b>${m.minha ? "Você" : outro}</b>${nl(m.texto)}${m.minha && i === ultimaMinha ? selo(m) : ""}</div>`).join("")
       : `<p class="suave">Nenhuma mensagem ainda.</p>`;
     $("#msgs").scrollTop = 1e6;
   }

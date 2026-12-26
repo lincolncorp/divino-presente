@@ -512,3 +512,4 @@ main > .btn.grande, main > .btn:not(.secundario) { background: var(--acento); co
 .selo-novo { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--coral); color: #fff; font-size: var(--fs-12); line-height: 20px; }
 .aviso-correio { border: 2px solid var(--coral); }
 .aviso-correio p { margin: 0 0 8px; }
+.msg .lida { display: block; margin-top: 2px; text-align: right; font-size: var(--fs-12); color: var(--suave); }
