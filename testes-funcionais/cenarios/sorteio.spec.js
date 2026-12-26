@@ -137,3 +137,37 @@ test("refazer sorteio zera mensagens e compras", async ({ page }) => {
   await expect(page.getByText(/0 de 5 já compraram/)).toBeVisible();
   await expect(page.locator(".msg")).toHaveCount(0);
 });
+
+test("correio secreto: aviso de mensagem nova aparece para os dois lados e some depois de ler", async ({ page }) => {
+  await abrirDemo(page);
+  await sortear(page);
+  const amigo = await quemTirou(page, "organizador");
+  await page.locator("#fMsg input").fill("Qual seu tamanho?");
+  await page.locator("#fMsg button").click();
+  await expect(page.locator(".msg.minha")).toContainText("tamanho");
+  await expect(page.locator(".msg.minha .lida")).toHaveText("✓ Enviada");
+  await expect(page.locator(".aviso-correio")).toHaveCount(0);
+
+  const chave = { "Vó Maria": "vo", "Tio João": "tio", Ana: "ana", Pedro: "pedro" }[amigo];
+  await serPessoa(page, chave);
+  const aviso = page.locator(".aviso-correio");
+  await expect(aviso).toContainText("1 mensagem nova");
+  await expect(aviso).toContainText("de quem tirou você");
+  await expect(aviso).not.toContainText("Éber");
+  await expect(page.locator('[data-novas="quemMeTirou"]')).toHaveText("1");
+  await aviso.getByRole("button", { name: "Ler agora" }).click();
+  await expect(page.locator("#msgs")).toContainText("tamanho");
+  await expect(page.locator(".aviso-correio")).toHaveCount(0);
+  await page.locator("#fMsg input").fill("M");
+  await page.locator("#fMsg button").click();
+
+  await serPessoa(page, "organizador");
+  await expect(page.locator(".msg.minha .lida")).toHaveText("✓✓ Lida");
+  await expect(page.locator(".aviso-correio")).toContainText("da pessoa que você tirou");
+  await expect(page.locator('[data-novas="amigo"]')).toHaveText("1");
+  await page.locator(".aviso-correio").getByRole("button", { name: "Ler agora" }).click();
+  await expect(page.locator(".aviso-correio")).toHaveCount(0);
+  await serPessoa(page, chave);
+  await serPessoa(page, "organizador");
+  await expect(page.locator(".aviso-correio")).toHaveCount(0);
+});

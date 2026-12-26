@@ -581,9 +581,25 @@ export function criarApi(config) {
       if (!par.exists()) throw new Error("O sorteio ainda não foi feito.");
       const ler = async (id, euSou) => {
         const c = await getDoc(sub(eventId, "conversas", id));
-        return (c.exists() ? c.data().mensagens || [] : []).map((m) => ({ texto: m.texto, em: m.em, minha: m.de === euSou }));
+        const d = c.exists() ? c.data() : {};
+        const meu = euSou === "quemTirou" ? "lidoQuemTirou" : "lidoAlvo", dele = euSou === "quemTirou" ? "lidoAlvo" : "lidoQuemTirou";
+        return { msgs: (d.mensagens || []).map((m) => ({ texto: m.texto, em: m.em, minha: m.de === euSou })), eu: d[meu] || 0, outro: d[dele] || 0 };
       };
-      return { comAmigo: await ler(par.data().recebe, "quemTirou"), comQuemMeTirou: await ler(eu, "amigo") };
+      const a = await ler(par.data().recebe, "quemTirou"), q = await ler(eu, "amigo");
+      return { comAmigo: a.msgs, comQuemMeTirou: q.msgs, leitura: { amigo: { eu: a.eu, outro: a.outro }, quemMeTirou: { eu: q.eu, outro: q.outro } } };
+    }),
+
+    // Grava a hora em que esta pessoa leu a conversa (só a hora, nada de quem é quem).
+    marcarLido: proteger(async ({ eventId, aba, em, como }) => {
+      const eu = como || uid();
+      let alvo, campo;
+      if (aba === "amigo") {
+        const par = await getDoc(sub(eventId, "pares", eu));
+        if (!par.exists()) return { ok: false };
+        alvo = par.data().recebe; campo = "lidoQuemTirou";
+      } else { alvo = eu; campo = "lidoAlvo"; }
+      await updateDoc(sub(eventId, "conversas", alvo), { [campo]: Math.min(Number(em) || Date.now(), Date.now()) });
+      return { ok: true };
     }),
 
     // Lista os grupos da pessoa com data e situação; grupos excluídos somem da lista.

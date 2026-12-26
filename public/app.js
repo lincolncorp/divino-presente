@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612150130";
+  const VERSAO = "202612261600";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -644,7 +644,7 @@
             ${ev.total < 3 ? `<p class="pequeno">São necessárias pelo menos 3 pessoas.</p>` : ""}</section>`
         : `<section class="cartao"><p class="suave">⏳ Aguardando o organizador fazer o sorteio. Volte por este mesmo link depois.</p></section>`);
     } else if (ev.status === "sorteado") {
-      partes.push(avisoApp(), cartaoRevelacao(ev), cartaoLembretes(), cartaoDia(ev), cartaoCompra(ev), cartaoCorreio(), cartaoPerfil(ev));
+      partes.push(`<div id="avisoCorreio"></div>`, avisoApp(), cartaoRevelacao(ev), cartaoLembretes(), cartaoDia(ev), cartaoCompra(ev), cartaoCorreio(), cartaoPerfil(ev));
       if (!ev.souOrganizador) partes.push(`<section class="cartao"><p class="pequeno">Dúvidas sobre o que fazer agora?</p>${botaoAjudaParticipante}</section>`);
       if (ev.souOrganizador) partes.push(cartaoParticipantes(ev), `
         <section class="cartao">
@@ -666,7 +666,7 @@
     ligarEvento(ev);
     escutarGrupo(ev);
     ligarRodape();
-    if (ev.status === "sorteado") carregarCorreio(ev.id, ev.atual.id);
+    if (ev.status === "sorteado") { estado.correioAberto = false; carregarCorreio(ev.id, ev.atual.id); }
     if (ev.status === "sorteado" && estado.revelado[ev.id + ":" + ev.atual.id]) mostrarAmigo(ev);
   }
 
@@ -953,8 +953,8 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
     <section class="cartao" id="correio">
       <h3>✉️ Correio secreto</h3>
       <div class="abas">
-        <button data-aba="amigo" class="${estado.abaCorreio === "amigo" ? "ativa" : ""}">Com quem eu tirei</button>
-        <button data-aba="quemMeTirou" class="${estado.abaCorreio === "quemMeTirou" ? "ativa" : ""}">Com quem me tirou</button>
+        <button data-aba="amigo" class="${estado.abaCorreio === "amigo" ? "ativa" : ""}">Com quem eu tirei <span class="selo-novo" data-novas="amigo" hidden></span></button>
+        <button data-aba="quemMeTirou" class="${estado.abaCorreio === "quemMeTirou" ? "ativa" : ""}">Com quem me tirou <span class="selo-novo" data-novas="quemMeTirou" hidden></span></button>
       </div>
       <p class="pequeno" id="dicaAba">${dicaAba()}</p>
       <div class="mensagens" id="msgs"><div class="giro pequeno"></div></div>
@@ -969,14 +969,52 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
     ? "Pergunte o tamanho, a cor preferida… Seu amigo não sabe que é você."
     : "Alguém tirou você e pode mandar perguntas aqui. Você não sabe quem é!";
 
+  // Mensagens novas: guarda neste aparelho até quando cada conversa já foi lida.
+  const chaveLido = (id, como, aba) => `dp-correio-lido:${id}:${como || "eu"}:${aba}`;
+  const lidoAte = (r, id, como, aba) => Math.max(Number(lsLer(chaveLido(id, como, aba)) || 0), (r.leitura && r.leitura[aba] && r.leitura[aba].eu) || 0);
+  const novasDe = (r, lista, id, como, aba) => {
+    const lido = lidoAte(r, id, como, aba);
+    return lista.filter((m) => !m.minha && m.em > lido).length;
+  };
+  function avisarNovas(r, id, como) {
+    const n = { amigo: novasDe(r, r.comAmigo, id, como, "amigo"), quemMeTirou: novasDe(r, r.comQuemMeTirou, id, como, "quemMeTirou") };
+    document.querySelectorAll("[data-novas]").forEach((s) => {
+      const q = n[s.dataset.novas]; s.hidden = !q; s.textContent = q ? String(q) : "";
+    });
+    const box = $("#avisoCorreio"); if (!box) return;
+    const aba = n.quemMeTirou ? "quemMeTirou" : n.amigo ? "amigo" : "";
+    if (!aba) { box.innerHTML = ""; return; }
+    const total = n.amigo + n.quemMeTirou;
+    const quem = aba === "quemMeTirou" ? "de quem tirou você 🤫" : "da pessoa que você tirou";
+    box.innerHTML = `<section class="cartao aviso-correio" role="status">
+        <p>📬 <b>Você tem ${total === 1 ? "1 mensagem nova" : total + " mensagens novas"}</b> no correio secreto, ${quem}.</p>
+        <button class="btn" data-acao="lerCorreio" data-aba-alvo="${aba}">Ler agora</button>
+      </section>`;
+  }
+
   async function carregarCorreio(id, como) {
     const caixa = $("#msgs"); if (!caixa) return;
     const r = await tentar(() => api.caixaPostal({ eventId: id, como }));
     if (!r || !$("#msgs")) return;
     const lista = estado.abaCorreio === "amigo" ? r.comAmigo : r.comQuemMeTirou;
+    // a aba aberta só conta como lida quando a pessoa chega ao correio
+    if (estado.correioAberto) {
+      const ult = Math.max(0, ...lista.filter((m) => !m.minha).map((m) => m.em));
+      if (ult) {
+        lsGravar(chaveLido(id, como, estado.abaCorreio), String(ult));
+        const noServidor = (r.leitura && r.leitura[estado.abaCorreio] && r.leitura[estado.abaCorreio].eu) || 0;
+        // avisa o outro lado que foi lida (só a hora); falha aqui não atrapalha a leitura
+        if (ult > noServidor && api.marcarLido) Promise.resolve(api.marcarLido({ eventId: id, aba: estado.abaCorreio, em: ult, como })).catch(() => {});
+      }
+    }
+    avisarNovas(r, id, como);
     const outro = estado.abaCorreio === "amigo" ? "Seu amigo" : "Anônimo 🤫";
+    // "✓ Lida" só na sua última mensagem, para não poluir a conversa
+    const ultimaMinha = lista.map((m) => m.minha).lastIndexOf(true);
+    const lidaEm = (r.leitura && r.leitura[estado.abaCorreio] && r.leitura[estado.abaCorreio].outro) || 0;
+    const selo = (m) => `<small class="lida">${lidaEm >= m.em ? "✓✓ Lida" : "✓ Enviada"}</small>`;
     $("#msgs").innerHTML = lista.length
-      ? lista.map((m) => `<div class="msg ${m.minha ? "minha" : ""}"><b>${m.minha ? "Você" : outro}</b>${nl(m.texto)}</div>`).join("")
+      ? lista.map((m, i) => `<div class="msg ${m.minha ? "minha" : ""}"><b>${m.minha ? "Você" : outro}</b>${nl(m.texto)}${m.minha && i === ultimaMinha ? selo(m) : ""}</div>`).join("")
       : `<p class="suave">Nenhuma mensagem ainda.</p>`;
     $("#msgs").scrollTop = 1e6;
   }
@@ -1081,7 +1119,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       const b = e.target.closest("[data-acao],[data-aba]");
       if (!b) return;
       if (b.dataset.aba) {
-        estado.abaCorreio = b.dataset.aba;
+        estado.abaCorreio = b.dataset.aba; estado.correioAberto = true;
         raiz.querySelectorAll("[data-aba]").forEach((x) => x.classList.toggle("ativa", x === b));
         $("#dicaAba").textContent = dicaAba();
         $("#msgs").innerHTML = `<div class="giro pequeno"></div>`;
@@ -1185,7 +1223,15 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
         renderNoLugar();
       }
       if (a === "vistoAviso") { await tentar(() => api.avisoVisto({ eventId: ev.id })); b.closest(".cartao").remove(); }
-      if (a === "atualizarCorreio") { $("#msgs").innerHTML = `<div class="giro pequeno"></div>`; carregarCorreio(ev.id, ev.atual.id); }
+      if (a === "lerCorreio") {
+        estado.abaCorreio = b.dataset.abaAlvo; estado.correioAberto = true;
+        raiz.querySelectorAll("[data-aba]").forEach((x) => x.classList.toggle("ativa", x.dataset.aba === estado.abaCorreio));
+        $("#dicaAba").textContent = dicaAba();
+        $("#correio").scrollIntoView({ block: "start", behavior: "smooth" });
+        $("#msgs").innerHTML = `<div class="giro pequeno"></div>`;
+        return carregarCorreio(ev.id, ev.atual.id);
+      }
+      if (a === "atualizarCorreio") { estado.correioAberto = true; $("#msgs").innerHTML = `<div class="giro pequeno"></div>`; carregarCorreio(ev.id, ev.atual.id); }
     };
     raiz.onchange = async (e) => {
       if (e.target.dataset.acao === "comprei") {
@@ -1236,7 +1282,7 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       e.preventDefault();
       const inp = fm.querySelector("input"); const t = inp.value.trim(); if (!t) return;
       const r = await tentar(() => api.enviarMensagem({ eventId: ev.id, para: estado.abaCorreio, texto: t, como: ev.atual.id }), fm.querySelector("button"));
-      if (r) { inp.value = ""; carregarCorreio(ev.id, ev.atual.id); }
+      if (r) { inp.value = ""; estado.correioAberto = true; carregarCorreio(ev.id, ev.atual.id); }
     };
   }
 

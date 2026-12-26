@@ -58,6 +58,19 @@ await t("c lê conversa de b", assertFails(s(db("c"), "conversas", "b").get()));
 await t("org lê conversa de b", assertFails(s(db("org"), "conversas", "b").get()));
 await t("c escreve na conversa de b", assertFails(s(db("c"), "conversas", "b").set(arr([{ de: "quemTirou", texto: "tamanho?", em: 1 }, { de: "amigo", texto: "M", em: 2 }, { de: "quemTirou", texto: "oi", em: 6 }]))));
 await t("b lê própria conversa", assertSucceeds(s(db("b"), "conversas", "b").get()));
+// "✓ Lida": cada lado grava só a hora da própria leitura
+const agora = Date.now();
+await t("b marca como lida", assertSucceeds(s(db("b"), "conversas", "b").update({ lidoAlvo: agora })));
+await t("a marca como lida", assertSucceeds(s(db("a"), "conversas", "b").update({ lidoQuemTirou: agora })));
+await t("b grava a leitura de quem tirou", assertFails(s(db("b"), "conversas", "b").update({ lidoQuemTirou: agora + 5 })));
+await t("a grava a leitura de b", assertFails(s(db("a"), "conversas", "b").update({ lidoAlvo: agora + 5 })));
+await t("c marca leitura na conversa de b", assertFails(s(db("c"), "conversas", "b").update({ lidoAlvo: agora })));
+await t("leitura com texto em vez de hora", assertFails(s(db("b"), "conversas", "b").update({ lidoAlvo: "ontem" })));
+await t("leitura no futuro distante", assertFails(s(db("b"), "conversas", "b").update({ lidoAlvo: agora + 864e5 })));
+await t("leitura junto com apagar mensagens", assertFails(s(db("b"), "conversas", "b").update({ lidoAlvo: agora, mensagens: [] })));
+await t("campo estranho na conversa", assertFails(s(db("b"), "conversas", "b").update({ quem: "a" })));
+await t("mensagem nova mexendo na leitura do outro", assertFails(s(db("a"), "conversas", "b").set({ mensagens: [{ de: "quemTirou", texto: "tamanho?", em: 1 }, { de: "amigo", texto: "M", em: 2 }, { de: "quemTirou", texto: "ok", em: 7 }], lidoQuemTirou: agora, lidoAlvo: 0 })));
+await t("mensagem nova depois da leitura", assertSucceeds(s(db("a"), "conversas", "b").update({ mensagens: [{ de: "quemTirou", texto: "tamanho?", em: 1 }, { de: "amigo", texto: "M", em: 2 }, { de: "quemTirou", texto: "ok", em: 7 }] })));
 
 // compras
 await t("a marca compra", assertSucceeds(s(db("a"), "compras", "a").set({ comprou: true })));
