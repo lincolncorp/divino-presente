@@ -333,6 +333,14 @@
         criados7: evs.length, sorteados7: status.sorteado, em: Date.now() };
     },
     // Na demonstração não há robô: o painel mostra o exemplo de como os totais aparecem.
+    // Na demonstração não há robô: ?exemplo-uso mostra como os números de uso aparecem.
+    async usoDoApp() {
+      await espera();
+      if (!/[?&]exemplo-uso\b/.test(location.search)) return null;
+      const dia = (i) => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10);
+      const historico = Array.from({ length: 20 }, (_, i) => ({ data: dia(19 - i), total: 1500 + i * 20, ativos1: 60 + ((i * 37) % 90), ativos7: 400 - i * 5, ativos30: 1100 }));
+      return { hoje: { ...historico[19], novos1: 12, novos7: 140, novos30: 900, voltaram7: 165 }, historico, atualizadoEm: Date.now() };
+    },
     async estatisticasDesejos() {
       await espera();
       return /[?&]exemplo-desejos\b/.test(location.search) ? EXEMPLO_DESEJOS : null;
