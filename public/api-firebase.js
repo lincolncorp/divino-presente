@@ -266,6 +266,12 @@ export function criarApi(config) {
       const d = await getDoc(doc(db, "estatisticas", "desejos"));
       return d.exists() ? d.data() : null;
     }),
+    // Quantas pessoas abriram o app (24h, 7 e 30 dias) e o histórico diário, gravados pelo robô em estatisticas/uso.
+    usoDoApp: proteger(async () => {
+      if (!api.souAdmin()) throw new Error("Você não tem acesso a isso.");
+      const d = await getDoc(doc(db, "estatisticas", "uso"));
+      return d.exists() ? d.data() : null;
+    }),
     // Valores combinados nos grupos (campo "valor"), para média, menor e maior no painel.
     // Lê os grupos não excluídos e devolve só esse campo: nenhum outro dado sai daqui.
     valoresDosGrupos: proteger(async () => {

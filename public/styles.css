@@ -513,3 +513,9 @@ main > .btn.grande, main > .btn:not(.secundario) { background: var(--acento); co
 .aviso-correio { border: 2px solid var(--coral); }
 .aviso-correio p { margin: 0 0 8px; }
 .msg .lida { display: block; margin-top: 2px; text-align: right; font-size: var(--fs-12); color: var(--suave); }
+/* painel: uso do app dia a dia */
+.uso-barras { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 4px; }
+.uso-barras li { display: grid; grid-template-columns: 44px 1fr 48px; align-items: center; gap: 8px; font-size: var(--fs-12); }
+.uso-barras .uso-barra { height: 10px; border-radius: 999px; background: var(--coral); }
+.uso-barras b { text-align: right; }
+.uso-dia { color: var(--suave); }

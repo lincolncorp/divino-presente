@@ -1,6 +1,6 @@
 // Divino Presente — interface
 (function () {
-  const VERSAO = "202612261600";
+  const VERSAO = "202612272330";
   let api = null;
   let usuario = null;
   const estado = { revelado: {}, abaCorreio: "amigo", como: {} };
@@ -1323,17 +1323,43 @@ Assim que todos entrarem, eu faço o sorteio. 🎁`;
       <section class="cartao"><h3>Últimos 7 dias</h3><div class="painel-grade">
         ${num("grupos criados", n(r.criados7))}
         ${num("sorteios feitos", n(r.sorteados7))}</div></section>
+      <div id="painelUso"></div>
       <div id="painelValores"><div class="carregando"><div class="giro"></div></div></div>
       <div id="painelDesejos"></div>
       ${blocoCatalogo()}
       <p class="pequeno suave painel-rodape">Atualizado às ${new Date(r.em || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} ·
         <button class="mini" data-acao="recarregar">↻ Atualizar</button></p>`;
     alvo.onclick = (e) => { if (e.target.closest("[data-acao=recarregar]")) render(); };
+    const uso = api.usoDoApp ? await tentar(() => api.usoDoApp()) : null;
+    const bu = $("#painelUso"); if (bu) bu.innerHTML = blocoUso(uso);
     const textos = await tentar(() => api.valoresDosGrupos());
     const box = $("#painelValores"); if (!box) return;
     box.innerHTML = textos && window.Sugestoes ? blocoValores(window.Sugestoes.resumoValores(textos)) : `<p class="pequeno suave">Não consegui carregar os valores.</p>`;
     const est = await tentar(() => api.estatisticasDesejos());
     const bd = $("#painelDesejos"); if (bd) bd.innerHTML = blocoDesejos(est);
+  }
+
+  // Intensidade de uso: quantas pessoas abriram o app, somado pelo robô uma vez por dia (só contagens).
+  function blocoUso(u) {
+    const n = (v) => Number(v || 0).toLocaleString("pt-BR");
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "—");
+    const cab = `<h3>Uso do app</h3>
+      <p class="pequeno suave">Quantas pessoas abriram o app com a conta logada. Contado pelo robô uma vez por dia, de manhã; só números, nenhum nome.</p>`;
+    if (!u || !u.hoje) return `<section class="cartao" id="uso">${cab}<p>Ainda sem dados: os números aparecem aqui depois da próxima contagem do robô.</p></section>`;
+    const h = u.hoje, hist = (u.historico || []).slice(-14);
+    const maior = Math.max(1, ...hist.map((x) => x.ativos1 || 0));
+    const fmt = (d) => d.slice(8, 10) + "/" + d.slice(5, 7);
+    const barras = hist.length > 1 ? `<h4>Abriram o app, dia a dia</h4><ol class="uso-barras">${hist.map((x) =>
+      `<li><span class="uso-dia">${fmt(x.data)}</span><span class="uso-barra" style="width:${Math.max(2, Math.round(((x.ativos1 || 0) / maior) * 100))}%"></span><b>${n(x.ativos1)}</b></li>`).join("")}</ol>` : "";
+    return `<section class="cartao" id="uso">${cab}<div class="painel-grade">
+        <div class="painel-num"><b>${n(h.ativos1)}</b><span>abriram nas últimas 24 horas</span></div>
+        <div class="painel-num"><b>${n(h.ativos7)}</b><span>abriram nos últimos 7 dias</span><small>${pct(h.ativos7, h.total)} das contas</small></div>
+        <div class="painel-num"><b>${n(h.ativos30)}</b><span>abriram nos últimos 30 dias</span><small>${pct(h.ativos30, h.total)} das contas</small></div>
+        <div class="painel-num"><b>${n(h.voltaram7)}</b><span>voltaram nos últimos 7 dias</span><small>contas com mais de 7 dias que abriram de novo</small></div>
+        <div class="painel-num"><b>${n(h.novos7)}</b><span>contas novas em 7 dias</span></div>
+        <div class="painel-num"><b>${n(h.total)}</b><span>contas no total</span></div></div>
+      ${barras}
+      <p class="pequeno suave">Contagem de ${fmt(h.data)} às ${new Date(u.atualizadoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.</p></section>`;
   }
 
   // O que as pessoas pedem: só de quem deu permissão, somado pelo robô; só aparece o que 5 ou mais pediram.

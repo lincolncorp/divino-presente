@@ -25,3 +25,20 @@ test("painel: sem pessoas suficientes, avisa; com dados, mostra só os totais", 
   await expect(d.locator("summary").first()).toContainText("Adulto");
   await expect(d).toContainText("pelo menos 5 pessoas");
 });
+
+test("painel: uso do app mostra quem abriu em 24h, 7 e 30 dias e o histórico", async ({ page }) => {
+  const abrir = async (q) => {
+    await page.goto(`/?demo&admin${q}#/e/demo1`);
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem("dp-tour-off", "1"); });
+    await page.reload();
+    await page.locator("[data-painel]").click();
+  };
+  await abrir("");
+  await expect(page.locator("#uso")).toContainText("Ainda sem dados");
+  await abrir("&exemplo-uso");
+  const u = page.locator("#uso");
+  await expect(u.locator(".painel-num", { hasText: "abriram nas últimas 24 horas" })).toBeVisible();
+  await expect(u.locator(".painel-num", { hasText: "voltaram nos últimos 7 dias" })).toContainText("165");
+  await expect(u.locator(".uso-barras li")).toHaveCount(14);
+  await expect(u).not.toContainText("@");
+});
